@@ -1,10 +1,15 @@
 import { siteConfig } from "@/lib/constants";
+import { getCachedThemeSettings } from "@/lib/theme";
 
-export function JsonLd() {
+export async function JsonLd() {
+  const settings = await getCachedThemeSettings();
+  const siteName = settings.siteTitle || siteConfig.name;
+  const siteDescription = settings.siteDescription || siteConfig.description;
+
   const organizationData = {
     "@context": "https://schema.org",
     "@type": "Organization",
-    "name": siteConfig.name,
+    "name": siteName,
     "url": siteConfig.url,
     "logo": `${siteConfig.url}/logo.png`,
     "sameAs": [
@@ -15,12 +20,12 @@ export function JsonLd() {
   const websiteData = {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    "name": siteConfig.name,
+    "name": siteName,
     "url": siteConfig.url,
-    "description": siteConfig.description,
+    "description": siteDescription,
     "publisher": {
       "@type": "Organization",
-      "name": siteConfig.name,
+      "name": siteName,
     },
     "potentialAction": {
       "@type": "SearchAction",

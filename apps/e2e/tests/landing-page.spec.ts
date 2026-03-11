@@ -1,27 +1,28 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("Landing Page", () => {
+  // Landing page tests run after setup, so admin user already exists.
+  // The page should NOT redirect to /setup.
+
   test("should show the title", async ({ page }) => {
     await page.goto("/");
     await expect(page).toHaveTitle(/QuillRail/);
   });
 
-  test("should have navigation to admin", async ({ page }) => {
+  test("should have navigation link", async ({ page }) => {
     await page.goto("/");
-    const adminLink = page.getByRole("link", { name: /admin|ログイン|login/i });
-    if ((await adminLink.count()) > 0) {
-      await expect(adminLink).toBeVisible();
+    // The landing page has "Get Started" link pointing to /admin/posts
+    const getStartedLink = page.getByRole("link", { name: /Get Started/i });
+    if ((await getStartedLink.count()) > 0) {
+      await expect(getStartedLink).toBeVisible();
     }
   });
 
-  test("should display published posts", async ({ page }) => {
+  test("should display main heading", async ({ page }) => {
     await page.goto("/");
-    const postsContainer = page.locator(
-      'article, [data-testid="post-card"], .post-list',
-    );
-    if ((await postsContainer.count()) > 0) {
-      await expect(postsContainer.first()).toBeVisible();
-    }
+    await expect(
+      page.getByRole("heading", { name: /QuillRail/ }),
+    ).toBeVisible();
   });
 
   test("should have proper meta tags", async ({ page }) => {

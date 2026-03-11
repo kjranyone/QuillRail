@@ -21,6 +21,13 @@ export class DrizzlePostRepository implements PostRepository {
     return (result as Post) || null;
   }
 
+  async findBySlug(slug: string): Promise<Post | null> {
+    const result = await db.query.posts.findFirst({
+      where: eq(posts.slug, slug),
+    });
+    return (result as Post) || null;
+  }
+
   async create(params: CreatePostParams): Promise<Post> {
     const [result] = await db.insert(posts).values({
       ...params,

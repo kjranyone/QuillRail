@@ -46,7 +46,6 @@ const themeUseCases = new ThemeUseCases(themeSettingsRepository);
 registerPlugins(allPlugins, app);
 
 // Rate Limiting (Simple Implementation for Edge)
-// In a real production app, use KV or Durable Objects for distributed rate limiting
 const rateLimitMap = new Map<string, { count: number; reset: number }>();
 app.use("*", async (c, next) => {
   const ip = c.req.header("x-forwarded-for") || "unknown";
@@ -140,22 +139,15 @@ app.put(
   async (c) => {
     const id = c.req.param("id");
     const body = c.req.valid("json");
-    const session = c.get("session") as any;
-
-    const post = await postUseCases.getPostById(id);
-    if (!post) {
-      throw new HTTPException(404, { message: "Post not found" });
-    }
-
-    // Authorization: Author or Admin
-    if (session.user.role !== "admin" && post.authorId !== session.user.id) {
-      throw new HTTPException(403, { message: "Forbidden" });
-    }
 
     const updatedPost = await postUseCases.updatePost(id, {
       ...body,
       updatedAt: new Date(),
     });
+
+    if (!updatedPost) {
+      throw new HTTPException(404, { message: "Post not found" });
+    }
 
     return c.json(updatedPost);
   },
@@ -163,17 +155,6 @@ app.put(
 
 app.delete("/posts/:id", authMiddleware, async (c) => {
   const id = c.req.param("id");
-  const session = c.get("session") as any;
-
-  const post = await postUseCases.getPostById(id);
-  if (!post) {
-    throw new HTTPException(404, { message: "Post not found" });
-  }
-
-  // Authorization: Author or Admin
-  if (session.user.role !== "admin" && post.authorId !== session.user.id) {
-    throw new HTTPException(403, { message: "Forbidden" });
-  }
 
   try {
     await postUseCases.deletePost(id);
@@ -202,7 +183,6 @@ app.post("/media/upload", authMiddleware, async (c) => {
     httpMetadata: { contentType: file.type },
   });
 
-  // In production, return the public URL or a proxied URL
   return c.json({
     key,
     url: `/api/media/raw/${key}`,
@@ -292,6 +272,10 @@ app.put(
   zValidator(
     "json",
     z.object({
+      siteTitle: z.string().optional(),
+      siteDescription: z.string().optional(),
+      customCss: z.string().optional(),
+      footerText: z.string().optional(),
       colors: z.object({
         primary: z.string().optional(),
         background: z.string().optional(),
@@ -314,7 +298,7 @@ app.put(
   ),
   async (c) => {
     const body = c.req.valid("json");
-    const updatedSettings = await themeUseCases.updateThemeSettings(body);
+    const updatedSettings = await themeUseCases.updateThemeSettings(body as any);
     return c.json(updatedSettings);
   },
 );

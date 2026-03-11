@@ -16,6 +16,12 @@ export class PostUseCases {
     return await hooks.applyFilters('post:get', post);
   }
 
+  async getPostBySlug(slug: string): Promise<Post | null> {
+    const post = await this.postRepository.findBySlug(slug);
+    if (!post) return null;
+    return await hooks.applyFilters('post:get', post);
+  }
+
   async createPost(params: CreatePostParams): Promise<Post> {
     const filteredParams = await hooks.applyFilters('post:before_create', params);
     if (filteredParams.status === 'published' && !filteredParams.publishedAt) {

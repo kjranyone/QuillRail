@@ -7,6 +7,7 @@ import { allPlugins } from "@/plugins";
 import { siteConfig } from "@/lib/constants";
 import { JsonLd } from "@/components/json-ld";
 import { ThemeStyle } from "@/components/theme-style";
+import { getCachedThemeSettings } from "@/lib/theme";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -22,12 +23,14 @@ const geistMono = Geist_Mono({
 registerPlugins(allPlugins);
 
 export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getCachedThemeSettings();
+  
   const baseMetadata: Metadata = {
     title: {
-      default: siteConfig.name,
-      template: `%s | ${siteConfig.name}`,
+      default: settings.siteTitle || siteConfig.name,
+      template: `%s | ${settings.siteTitle || siteConfig.name}`,
     },
-    description: siteConfig.description,
+    description: settings.siteDescription || siteConfig.description,
     keywords: [
       "Blog",
       "Editor",
@@ -45,25 +48,25 @@ export async function generateMetadata(): Promise<Metadata> {
     creator: siteConfig.author,
     openGraph: {
       type: "website",
-      locale: "en_US",
+      locale: "ja_JP",
       url: siteConfig.url,
-      title: siteConfig.name,
-      description: siteConfig.description,
-      siteName: siteConfig.name,
+      title: settings.siteTitle || siteConfig.name,
+      description: settings.siteDescription || siteConfig.description,
+      siteName: settings.siteTitle || siteConfig.name,
       images: [
         {
-          url: siteConfig.ogImage,
+          url: `/api/og?title=${encodeURIComponent(settings.siteTitle || siteConfig.name)}`,
           width: 1200,
           height: 630,
-          alt: siteConfig.name,
+          alt: settings.siteTitle || siteConfig.name,
         },
       ],
     },
     twitter: {
       card: "summary_large_image",
-      title: siteConfig.name,
-      description: siteConfig.description,
-      images: [siteConfig.ogImage],
+      title: settings.siteTitle || siteConfig.name,
+      description: settings.siteDescription || siteConfig.description,
+      images: [`/api/og?title=${encodeURIComponent(settings.siteTitle || siteConfig.name)}`],
       creator: "@quillrail", 
     },
     icons: {
@@ -75,18 +78,6 @@ export async function generateMetadata(): Promise<Metadata> {
     robots: {
       index: true,
       follow: true,
-      googleBot: {
-        index: true,
-        follow: true,
-        "max-video-preview": -1,
-        "max-image-preview": "large",
-        "max-snippet": -1,
-      },
-    },
-    // AI Optimization hint
-    other: {
-      "ai-optimized": "true",
-      "llm-summary": siteConfig.description,
     },
   };
 
@@ -106,7 +97,7 @@ export default async function RootLayout({
   const bodyClass = await hooks.applyFilters("layout:body_class", "antialiased");
 
   return (
-    <html lang="en">
+    <html lang="ja">
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${bodyClass}`}
       >
