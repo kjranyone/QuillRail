@@ -1,8 +1,8 @@
-import { Plugin, hooks } from '../lib/plugins';
+import { Plugin } from '../lib/plugins';
 
 export const slugGeneratorPlugin: Plugin = {
   name: 'slug-generator-plugin',
-  setup: () => {
+  setup: ({ hooks }) => {
     hooks.addFilter('post:before_create', (body) => {
       if (!body.slug && body.title) {
         console.log(`[Plugin] Generating slug from title: ${body.title}`);

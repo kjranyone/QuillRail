@@ -2,33 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import type {
+import {
   ThemeSettings,
   ThemeColors,
   ThemeTypography,
   ThemeLayout,
+  defaultThemeSettings,
 } from "@/domain/models/theme-settings";
-
-const defaultSettings: ThemeSettings = {
-  colors: {
-    primary: "#18181b",
-    background: "#ffffff",
-    foreground: "#171717",
-    accent: "#3b82f6",
-    muted: "#f4f4f5",
-  },
-  typography: {
-    fontFamily: "Geist, sans-serif",
-    fontSize: "16px",
-    headingFontFamily: "Geist, sans-serif",
-    lineHeight: "1.75",
-  },
-  layout: {
-    maxWidth: "768px",
-    headerStyle: "simple",
-    footerStyle: "minimal",
-  },
-};
 
 function settingsToCssVars(settings: ThemeSettings): Record<string, string> {
   return {
@@ -48,9 +28,9 @@ function settingsToCssVars(settings: ThemeSettings): Record<string, string> {
 type Section = "colors" | "typography" | "layout";
 
 export default function ThemeCustomizerPage() {
-  const [settings, setSettings] = useState<ThemeSettings>(defaultSettings);
+  const [settings, setSettings] = useState<ThemeSettings>(defaultThemeSettings);
   const [savedSettings, setSavedSettings] =
-    useState<ThemeSettings>(defaultSettings);
+    useState<ThemeSettings>(defaultThemeSettings);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{
@@ -62,7 +42,7 @@ export default function ThemeCustomizerPage() {
 
   // Fetch current settings
   useEffect(() => {
-    fetch("/api/theme/settings")
+    fetch("/api/theme-settings")
       .then((res) => res.json())
       .then((data) => {
         const themeData = data as ThemeSettings;
@@ -103,7 +83,7 @@ export default function ThemeCustomizerPage() {
     setSaving(true);
     setMessage(null);
     try {
-      const res = await fetch("/api/theme/settings", {
+      const res = await fetch("/api/theme-settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(settings),
@@ -128,7 +108,7 @@ export default function ThemeCustomizerPage() {
   }
 
   function handleResetToDefault() {
-    setSettings(defaultSettings);
+    setSettings(defaultThemeSettings);
     setMessage(null);
   }
 

@@ -1,8 +1,9 @@
 import { Hono } from 'hono';
-import { hooks } from './hooks';
+import { HookSystem, hooks } from './hooks';
 
 export interface PluginContext {
   app?: Hono<any>;
+  hooks: HookSystem;
 }
 
 export interface Plugin {
@@ -15,7 +16,7 @@ export const registerPlugins = async (plugins: Plugin[], app?: Hono<any>) => {
     if (hooks.isPluginRegistered(plugin.name)) continue;
     
     console.log(`Registering plugin: ${plugin.name}`);
-    await plugin.setup({ app });
+    await plugin.setup({ app, hooks });
     hooks.markPluginRegistered(plugin.name);
   }
 };

@@ -1,12 +1,10 @@
-import { transform, sanitize } from 'ultrahtml';
+import { transform } from 'ultrahtml';
+import sanitize from 'ultrahtml/transformers/sanitize';
 import { Plugin } from '@/lib/plugins';
 
 export const contentFilterPlugin: Plugin = {
   name: 'content-filter',
-  setup(app) {
-    // This plugin uses hooks to sanitize content before save
-  },
-  async onInit(hooks) {
+  async setup({ hooks }) {
     hooks.addFilter('post:before_create', async (params) => {
       if (params.content) {
         params.content = await sanitizeHtml(params.content);

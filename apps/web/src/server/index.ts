@@ -242,7 +242,7 @@ app.put(
       displayName: z.string().max(100).nullable().optional(),
       bio: z.string().max(500).nullable().optional(),
       websiteUrl: z.string().url().nullable().optional(),
-      socialLinks: z.record(z.string()).nullable().optional(),
+      socialLinks: z.record(z.string(), z.string()).nullable().optional(),
     }),
   ),
   async (c) => {
@@ -295,3 +295,5 @@ export const GET = handle(app);
 export const POST = handle(app);
 export const PUT = handle(app);
 export const DELETE = handle(app);
+
+export default app;

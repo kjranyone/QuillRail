@@ -1,8 +1,8 @@
-import { Plugin, hooks } from '@/lib/plugins'
+import { Plugin } from '@/lib/plugins'
 
 export const themeCustomizerPlugin: Plugin = {
   name: 'theme-customizer',
-  setup: () => {
+  setup: ({ hooks }) => {
     // WordPress like 'body_class' filter
     hooks.addFilter('layout:body_class', (classes: string) => {
       // In a real plugin, this might depend on settings or context

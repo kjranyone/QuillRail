@@ -2,15 +2,16 @@ import { Plugin } from '../lib/plugins';
 
 export const loggerPlugin: Plugin = {
   name: 'logger-plugin',
-  setup: (app) => {
+  setup: async ({ app, hooks }) => {
     // Basic Hono middleware for logging requests
-    app.use('*', async (c, next) => {
-      const { method, path } = c.req;
-      console.log(`[HTTP] ${method} ${path}`);
-      await next();
-    });
-  },
-  onInit: async (hooks) => {
+    if (app) {
+      app.use('*', async (c, next) => {
+        const { method, path } = c.req;
+        console.log(`[HTTP] ${method} ${path}`);
+        await next();
+      });
+    }
+
     hooks.addAction('post:after_create', (post) => {
       console.log(`[Audit] [CREATE] Post "${post.title}" (ID: ${post.id}) by ${post.authorId}`);
     });

@@ -113,7 +113,6 @@ export default async function RootLayout({
         <ThemeStyle />
         <JsonLd />
         {children}
-        {/* @ts-expect-error Server Component */}
         <Footer />
       </body>
     </html>
