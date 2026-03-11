@@ -18,7 +18,7 @@ export class HookSystem {
     this.registeredPlugins.add(name);
   }
 
-  addAction(hookName: string, callback: (...args: any[]) => void, priority = 10) {
+  addAction(hookName: string, callback: (...args: any[]) => void | Promise<void>, priority = 10) {
     if (!this.actions.has(hookName)) {
       this.actions.set(hookName, []);
     }
@@ -26,16 +26,16 @@ export class HookSystem {
     this.actions.get(hookName)!.sort((a, b) => a.priority - b.priority);
   }
 
-  doAction(hookName: string, ...args: any[]) {
+  async doAction(hookName: string, ...args: any[]) {
     const hooks = this.actions.get(hookName);
     if (hooks) {
       for (const hook of hooks) {
-        hook.callback(...args);
+        await hook.callback(...args);
       }
     }
   }
 
-  addFilter<T = any>(hookName: string, callback: (value: T, ...args: any[]) => T, priority = 10) {
+  addFilter<T = any>(hookName: string, callback: (value: T, ...args: any[]) => T | Promise<T>, priority = 10) {
     if (!this.filters.has(hookName)) {
       this.filters.set(hookName, []);
     }
@@ -43,13 +43,13 @@ export class HookSystem {
     this.filters.get(hookName)!.sort((a, b) => a.priority - b.priority);
   }
 
-  applyFilters<T = any>(hookName: string, value: T, ...args: any[]): T {
+  async applyFilters<T = any>(hookName: string, value: T, ...args: any[]): Promise<T> {
     const hooks = this.filters.get(hookName);
     if (!hooks) return value;
 
     let filteredValue = value;
     for (const hook of hooks) {
-      filteredValue = hook.callback(filteredValue, ...args);
+      filteredValue = await hook.callback(filteredValue, ...args);
     }
     return filteredValue;
   }

@@ -31,7 +31,7 @@ export class ThemeUseCases {
   async updateThemeSettings(
     partial: Partial<ThemeSettings>,
   ): Promise<ThemeSettings> {
-    const filtered = hooks.applyFilters("theme:before_save", partial);
+    const filtered = await hooks.applyFilters("theme:before_save", partial);
 
     for (const [key, value] of Object.entries(filtered)) {
       if (key in defaultThemeSettings) {

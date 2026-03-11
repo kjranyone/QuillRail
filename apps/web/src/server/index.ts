@@ -4,7 +4,6 @@ import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { registerPlugins } from "@/lib/plugins";
-import { auth } from "@/auth";
 import { authMiddleware, adminOnlyMiddleware } from "@/lib/auth-middleware";
 import { allPlugins } from "@/plugins";
 import { DrizzlePostRepository } from "@/infrastructure/repositories/drizzle-post-repository";
@@ -13,16 +12,23 @@ import { DrizzleThemeSettingsRepository } from "@/infrastructure/repositories/dr
 import { PostUseCases } from "@/usecases/post/post-usecases";
 import { AuthorUseCases } from "@/usecases/author/author-usecases";
 import { ThemeUseCases } from "@/usecases/theme/theme-usecases";
-import { db } from "@/db";
-import { users } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { HTTPException } from "hono/http-exception";
 
 const app = new Hono<{ Variables: { session: any } }>().basePath("/api");
+
+// Standardized Error Handling
+app.onError((err, c) => {
+  console.error(`${err}`);
+  if (err instanceof HTTPException) {
+    return err.getResponse();
+  }
+  return c.json({ error: err.message || "Internal Server Error" }, 500);
+});
 
 function getR2Bucket(): R2Bucket | null {
   try {
     const { env } = getCloudflareContext();
-    return env.R2;
+    return (env as any).R2;
   } catch {
     return null;
   }
@@ -39,17 +45,56 @@ const themeUseCases = new ThemeUseCases(themeSettingsRepository);
 // Initialize Plugins
 registerPlugins(allPlugins, app);
 
-app.get("/posts", async (c) => {
-  const allPosts = await postUseCases.getAllPosts();
-  return c.json(allPosts);
+// Rate Limiting (Simple Implementation for Edge)
+// In a real production app, use KV or Durable Objects for distributed rate limiting
+const rateLimitMap = new Map<string, { count: number; reset: number }>();
+app.use("*", async (c, next) => {
+  const ip = c.req.header("x-forwarded-for") || "unknown";
+  const now = Date.now();
+  const limit = 100; // 100 requests
+  const window = 60 * 1000; // per 1 minute
+
+  const record = rateLimitMap.get(ip) || { count: 0, reset: now + window };
+
+  if (now > record.reset) {
+    record.count = 1;
+    record.reset = now + window;
+  } else {
+    record.count++;
+  }
+
+  rateLimitMap.set(ip, record);
+
+  if (record.count > limit) {
+    throw new HTTPException(429, { message: "Too Many Requests" });
+  }
+
+  await next();
 });
+
+// Post routes with Pagination
+app.get(
+  "/posts",
+  zValidator(
+    "query",
+    z.object({
+      limit: z.string().optional().transform((v) => (v ? parseInt(v) : 10)),
+      offset: z.string().optional().transform((v) => (v ? parseInt(v) : 0)),
+    }),
+  ),
+  async (c) => {
+    const { limit, offset } = c.req.valid("query");
+    const allPosts = await postUseCases.getAllPosts(limit, offset);
+    return c.json(allPosts);
+  },
+);
 
 app.get("/posts/:id", async (c) => {
   const id = c.req.param("id");
   const post = await postUseCases.getPostById(id);
 
   if (!post) {
-    return c.json({ error: "Post not found" }, 404);
+    throw new HTTPException(404, { message: "Post not found" });
   }
 
   return c.json(post);
@@ -102,7 +147,7 @@ app.put(
     });
 
     if (!updatedPost) {
-      return c.json({ error: "Post not found" }, 404);
+      throw new HTTPException(404, { message: "Post not found" });
     }
 
     return c.json(updatedPost);
@@ -116,8 +161,56 @@ app.delete("/posts/:id", authMiddleware, async (c) => {
     await postUseCases.deletePost(id);
     return c.json({ message: "Post deleted successfully" });
   } catch (e) {
-    return c.json({ error: "Post not found" }, 404);
+    throw new HTTPException(404, { message: "Post not found" });
   }
+});
+
+// Media Upload Route
+app.post("/media/upload", authMiddleware, async (c) => {
+  const bucket = getR2Bucket();
+  if (!bucket) {
+    throw new HTTPException(500, { message: "R2 bucket not configured" });
+  }
+
+  const body = await c.req.parseBody();
+  const file = body["file"] as File;
+
+  if (!file) {
+    throw new HTTPException(400, { message: "No file provided" });
+  }
+
+  const key = `uploads/${Date.now()}-${file.name}`;
+  await bucket.put(key, file.stream(), {
+    httpMetadata: { contentType: file.type },
+  });
+
+  // In production, return the public URL or a proxied URL
+  return c.json({
+    key,
+    url: `/api/media/raw/${key}`,
+    name: file.name,
+    type: file.type,
+  });
+});
+
+app.get("/media/raw/*", async (c) => {
+  const bucket = getR2Bucket();
+  if (!bucket) {
+    throw new HTTPException(500, { message: "R2 bucket not configured" });
+  }
+
+  const key = c.req.path.replace("/api/media/raw/", "");
+  const object = await bucket.get(key);
+
+  if (!object) {
+    throw new HTTPException(404, { message: "File not found" });
+  }
+
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  headers.set("etag", object.httpEtag);
+
+  return new Response(object.body, { headers });
 });
 
 // Author profile routes
@@ -126,7 +219,7 @@ app.get("/author/profile", authMiddleware, async (c) => {
   const user = await authorUseCases.getAuthorProfile(session.user.id);
 
   if (!user) {
-    return c.json({ error: "User not found" }, 404);
+    throw new HTTPException(404, { message: "User not found" });
   }
 
   return c.json({
@@ -148,222 +241,57 @@ app.put(
     z.object({
       displayName: z.string().max(100).nullable().optional(),
       bio: z.string().max(500).nullable().optional(),
-      websiteUrl: z
-        .string()
-        .url()
-        .max(200)
-        .nullable()
-        .optional()
-        .or(z.literal("")),
-      socialLinks: z
-        .object({
-          twitter: z.string().max(200).optional(),
-          github: z.string().max(200).optional(),
-          instagram: z.string().max(200).optional(),
-        })
-        .nullable()
-        .optional(),
-      image: z.string().url().max(500).nullable().optional().or(z.literal("")),
+      websiteUrl: z.string().url().nullable().optional(),
+      socialLinks: z.record(z.string()).nullable().optional(),
     }),
   ),
   async (c) => {
     const session = c.get("session") as any;
     const body = c.req.valid("json");
 
-    const updated = await authorUseCases.updateAuthorProfile(
+    const updatedUser = await authorUseCases.updateAuthorProfile(
       session.user.id,
       body,
     );
 
-    if (!updated) {
-      return c.json({ error: "User not found" }, 404);
+    if (!updatedUser) {
+      throw new HTTPException(404, { message: "User not found" });
     }
 
-    return c.json({
-      displayName: updated.displayName,
-      bio: updated.bio,
-      websiteUrl: updated.websiteUrl,
-      socialLinks: updated.socialLinks,
-      image: updated.image,
-      name: updated.name,
-      email: updated.email,
-    });
+    return c.json(updatedUser);
   },
 );
 
 // Theme settings routes
-app.get("/theme/settings", async (c) => {
+app.get("/theme-settings", async (c) => {
   const settings = await themeUseCases.getThemeSettings();
   return c.json(settings);
 });
 
 app.put(
-  "/theme/settings",
-  authMiddleware,
-  zValidator(
-    "json",
-    z.object({
-      colors: z
-        .object({
-          primary: z.string(),
-          background: z.string(),
-          foreground: z.string(),
-          accent: z.string(),
-          muted: z.string(),
-        })
-        .optional(),
-      typography: z
-        .object({
-          fontFamily: z.string(),
-          fontSize: z.string(),
-          headingFontFamily: z.string(),
-          lineHeight: z.string(),
-        })
-        .optional(),
-      layout: z
-        .object({
-          maxWidth: z.string(),
-          headerStyle: z.enum(["simple", "centered", "logo-left"]),
-          footerStyle: z.enum(["minimal", "columns", "centered"]),
-        })
-        .optional(),
-    }),
-  ),
-  async (c) => {
-    const body = c.req.valid("json");
-    const updated = await themeUseCases.updateThemeSettings(body);
-    return c.json(updated);
-  },
-);
-
-// R2 Upload endpoint
-app.post("/upload", authMiddleware, async (c) => {
-  const r2 = getR2Bucket();
-  if (!r2) {
-    return c.json({ error: "R2 bucket not configured" }, 500);
-  }
-
-  const formData = await c.req.formData();
-  const file = formData.get("file") as File | null;
-
-  if (!file) {
-    return c.json({ error: "No file provided" }, 400);
-  }
-
-  const allowedTypes = ["image/jpeg", "image/png", "image/gif", "image/webp"];
-  if (!allowedTypes.includes(file.type)) {
-    return c.json({ error: "Invalid file type" }, 400);
-  }
-
-  const timestamp = Date.now();
-  const randomId = crypto.randomUUID().slice(0, 8);
-  const extension = file.name.split(".").pop() || "bin";
-  const key = `uploads/${timestamp}-${randomId}.${extension}`;
-
-  await r2.put(key, file.stream(), {
-    httpMetadata: { contentType: file.type },
-  });
-
-  const publicUrl = process.env.R2_PUBLIC_URL || "";
-  const url = publicUrl ? `${publicUrl}/${key}` : `/api/file/${key}`;
-
-  return c.json({ url, key }, 201);
-});
-
-app.get("/file/*", async (c) => {
-  const r2 = getR2Bucket();
-  if (!r2) {
-    return c.json({ error: "R2 bucket not configured" }, 500);
-  }
-
-  const key = c.req.path.replace("/api/file/", "");
-  const object = await r2.get(key);
-
-  if (!object) {
-    return c.json({ error: "File not found" }, 404);
-  }
-
-  const headers = new Headers();
-  object.writeHttpMetadata(headers);
-  headers.set("etag", object.httpEtag);
-
-  return new Response(object.body, { headers });
-});
-
-// User management routes (admin only)
-app.get("/users", adminOnlyMiddleware, async (c) => {
-  const allUsers = await db
-    .select({
-      id: users.id,
-      name: users.name,
-      email: users.email,
-      image: users.image,
-      role: users.role,
-      createdAt: users.createdAt,
-    })
-    .from(users);
-
-  return c.json(allUsers);
-});
-
-app.put(
-  "/users/:id/role",
+  "/theme-settings",
   adminOnlyMiddleware,
   zValidator(
     "json",
     z.object({
-      role: z.enum(["admin", "editor", "viewer"]),
+      themeName: z.string().optional(),
+      primaryColor: z.string().optional(),
+      fontFamily: z.string().optional(),
+      customCss: z.string().optional(),
+      navigation: z.array(z.any()).optional(),
+      footerText: z.string().optional(),
+      siteTitle: z.string().optional(),
+      siteDescription: z.string().optional(),
     }),
   ),
   async (c) => {
-    const targetId = c.req.param("id");
-    const { role } = c.req.valid("json");
-    const session = c.get("session") as any;
-
-    if (targetId === session.user.id) {
-      return c.json({ error: "Cannot change your own role" }, 400);
-    }
-
-    const [updated] = await db
-      .update(users)
-      .set({ role })
-      .where(eq(users.id, targetId))
-      .returning({
-        id: users.id,
-        name: users.name,
-        email: users.email,
-        role: users.role,
-      });
-
-    if (!updated) {
-      return c.json({ error: "User not found" }, 404);
-    }
-
-    return c.json(updated);
+    const body = c.req.valid("json");
+    const updatedSettings = await themeUseCases.updateThemeSettings(body);
+    return c.json(updatedSettings);
   },
 );
 
-app.delete("/users/:id", adminOnlyMiddleware, async (c) => {
-  const targetId = c.req.param("id");
-  const session = c.get("session") as any;
-
-  if (targetId === session.user.id) {
-    return c.json({ error: "Cannot delete yourself" }, 400);
-  }
-
-  const [deleted] = await db
-    .delete(users)
-    .where(eq(users.id, targetId))
-    .returning({ id: users.id });
-
-  if (!deleted) {
-    return c.json({ error: "User not found" }, 404);
-  }
-
-  return c.json({ message: "User deleted successfully" });
-});
-
-// Add more routes here
-
-export default app;
-export type AppType = typeof app;
+export const GET = handle(app);
+export const POST = handle(app);
+export const PUT = handle(app);
+export const DELETE = handle(app);

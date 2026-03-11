@@ -1,12 +1,29 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { getThemeSettingsAction, updateThemeSettingsAction } from '../actions'
 
 export default function SiteSettingsPage() {
   const [siteTitle, setSiteTitle] = useState('')
   const [siteDescription, setSiteDescription] = useState('')
   const [saving, setSaving] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
+  useEffect(() => {
+    async function loadSettings() {
+      try {
+        const settings = await getThemeSettingsAction()
+        setSiteTitle(settings.siteTitle || '')
+        setSiteDescription(settings.siteDescription || '')
+      } catch (err) {
+        console.error('Failed to load settings:', err)
+      } finally {
+        setLoading(false)
+      }
+    }
+    loadSettings()
+  }, [])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -14,8 +31,10 @@ export default function SiteSettingsPage() {
     setMessage(null)
 
     try {
-      // TODO: サイト設定 API が実装され次第接続する
-      await new Promise((resolve) => setTimeout(resolve, 500))
+      await updateThemeSettingsAction({
+        siteTitle,
+        siteDescription,
+      })
       setMessage({ type: 'success', text: 'サイト設定を保存しました' })
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : '保存に失敗しました'
@@ -23,6 +42,18 @@ export default function SiteSettingsPage() {
     } finally {
       setSaving(false)
     }
+  }
+
+  if (loading) {
+    return (
+      <div className="p-8 max-w-2xl mx-auto">
+        <div className="animate-pulse space-y-4">
+          <div className="h-8 bg-gray-200 rounded w-1/4"></div>
+          <div className="h-4 bg-gray-200 rounded w-1/2"></div>
+          <div className="h-64 bg-gray-200 rounded"></div>
+        </div>
+      </div>
+    )
   }
 
   return (

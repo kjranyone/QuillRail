@@ -5,6 +5,7 @@ import GitHub from "next-auth/providers/github";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { count, eq } from "drizzle-orm";
+import { hooks } from "@/lib/plugins";
 
 const authProvider = process.env.AUTH_PROVIDER || "admin-password";
 
@@ -98,6 +99,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   pages: {
     signIn: "/login",
+  },
+  events: {
+    async signIn({ user }) {
+      hooks.doAction("user:login", user);
+    },
   },
   callbacks: {
     async jwt({ token, user }) {

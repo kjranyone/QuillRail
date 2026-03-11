@@ -5,9 +5,11 @@ import { posts } from '@/db/schema';
 import { desc, eq } from 'drizzle-orm';
 
 export class DrizzlePostRepository implements PostRepository {
-  async findAll(): Promise<Post[]> {
+  async findAll(limit?: number, offset?: number): Promise<Post[]> {
     const results = await db.query.posts.findMany({
       orderBy: [desc(posts.createdAt)],
+      limit,
+      offset,
     });
     return results as Post[];
   }

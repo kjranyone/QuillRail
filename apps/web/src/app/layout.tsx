@@ -64,7 +64,7 @@ export async function generateMetadata(): Promise<Metadata> {
       title: siteConfig.name,
       description: siteConfig.description,
       images: [siteConfig.ogImage],
-      creator: "@quillrail", // 公式アカウントがあれば修正
+      creator: "@quillrail", 
     },
     icons: {
       icon: "/favicon.ico",
@@ -90,20 +90,20 @@ export async function generateMetadata(): Promise<Metadata> {
     },
   };
 
-  return hooks.applyFilters("layout:metadata", baseMetadata);
+  return await hooks.applyFilters("layout:metadata", baseMetadata);
 }
 
-function Footer() {
-  hooks.doAction("layout:footer");
+async function Footer() {
+  await hooks.doAction("layout:footer");
   return null;
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const bodyClass = hooks.applyFilters("layout:body_class", "antialiased");
+  const bodyClass = await hooks.applyFilters("layout:body_class", "antialiased");
 
   return (
     <html lang="en">
@@ -113,6 +113,7 @@ export default function RootLayout({
         <ThemeStyle />
         <JsonLd />
         {children}
+        {/* @ts-expect-error Server Component */}
         <Footer />
       </body>
     </html>
