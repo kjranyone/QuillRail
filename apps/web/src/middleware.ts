@@ -1,33 +1,20 @@
 import { auth } from "@/auth";
-import { isSetupNeeded } from "@/lib/setup-check";
 import { NextResponse } from "next/server";
 
 export default auth(async (req) => {
   const { nextUrl } = req;
   const isLoggedIn = !!req.auth;
-  const isSetupPath = nextUrl.pathname.startsWith("/setup");
-  const isApiPath = nextUrl.pathname.startsWith("/api");
-  const isPublicFile = nextUrl.pathname.includes(".");
+  const isAuthPage = nextUrl.pathname.startsWith("/login");
+  const isAdminPage = nextUrl.pathname.startsWith("/admin");
 
-  // API 呼び出しや静的ファイルは無視
-  if (isApiPath || isPublicFile) return null;
-
-  // すべてのリクエストでセットアップが必要かチェック
-  const setupNeeded = await isSetupNeeded();
-
-  // セットアップが必要な場合
-  if (setupNeeded) {
-    if (!isSetupPath) {
-      // セットアップパス以外なら /setup へリダイレクト
-      return NextResponse.redirect(new URL("/setup", nextUrl));
-    }
-    // すでに /setup にいればそのまま
-    return null;
+  // 管理画面へのアクセスで未ログインの場合はログイン画面へ
+  if (isAdminPage && !isLoggedIn) {
+    return NextResponse.redirect(new URL("/login", nextUrl));
   }
 
-  // すでにセットアップ済みで /setup にアクセスした場合はトップへ
-  if (isSetupPath) {
-    return NextResponse.redirect(new URL("/", nextUrl));
+  // ログイン済みでログイン画面へアクセスした場合は管理画面へ
+  if (isAuthPage && isLoggedIn) {
+    return NextResponse.redirect(new URL("/admin/posts", nextUrl));
   }
 
   return null;

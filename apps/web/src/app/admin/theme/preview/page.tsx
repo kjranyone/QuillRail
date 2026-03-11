@@ -8,8 +8,25 @@ export default function ThemePreviewPage() {
 
   useEffect(() => {
     function handleMessage(event: MessageEvent) {
+      // Security: Always verify origin
+      if (event.origin !== window.location.origin) {
+        console.warn('Received message from unknown origin:', event.origin)
+        return
+      }
+
       if (event.data?.type === 'theme-preview-update') {
-        setThemeVars(event.data.cssVariables as Record<string, string>)
+        const rawVars = event.data.cssVariables as Record<string, string>
+        const safeVars: Record<string, string> = {}
+        
+        // Basic sanitization: only allow values that don't contain risky characters
+        // Valid values are typically hex codes, font names, or sizes.
+        for (const [key, value] of Object.entries(rawVars)) {
+          if (typeof value === 'string' && !/[;{}]/.test(value)) {
+            safeVars[key] = value
+          }
+        }
+        
+        setThemeVars(safeVars)
       }
     }
     window.addEventListener('message', handleMessage)

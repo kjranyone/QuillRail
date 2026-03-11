@@ -140,15 +140,22 @@ app.put(
   async (c) => {
     const id = c.req.param("id");
     const body = c.req.valid("json");
+    const session = c.get("session") as any;
+
+    const post = await postUseCases.getPostById(id);
+    if (!post) {
+      throw new HTTPException(404, { message: "Post not found" });
+    }
+
+    // Authorization: Author or Admin
+    if (session.user.role !== "admin" && post.authorId !== session.user.id) {
+      throw new HTTPException(403, { message: "Forbidden" });
+    }
 
     const updatedPost = await postUseCases.updatePost(id, {
       ...body,
       updatedAt: new Date(),
     });
-
-    if (!updatedPost) {
-      throw new HTTPException(404, { message: "Post not found" });
-    }
 
     return c.json(updatedPost);
   },
@@ -156,6 +163,17 @@ app.put(
 
 app.delete("/posts/:id", authMiddleware, async (c) => {
   const id = c.req.param("id");
+  const session = c.get("session") as any;
+
+  const post = await postUseCases.getPostById(id);
+  if (!post) {
+    throw new HTTPException(404, { message: "Post not found" });
+  }
+
+  // Authorization: Author or Admin
+  if (session.user.role !== "admin" && post.authorId !== session.user.id) {
+    throw new HTTPException(403, { message: "Forbidden" });
+  }
 
   try {
     await postUseCases.deletePost(id);
@@ -274,14 +292,24 @@ app.put(
   zValidator(
     "json",
     z.object({
-      themeName: z.string().optional(),
-      primaryColor: z.string().optional(),
-      fontFamily: z.string().optional(),
-      customCss: z.string().optional(),
-      navigation: z.array(z.any()).optional(),
-      footerText: z.string().optional(),
-      siteTitle: z.string().optional(),
-      siteDescription: z.string().optional(),
+      colors: z.object({
+        primary: z.string().optional(),
+        background: z.string().optional(),
+        foreground: z.string().optional(),
+        accent: z.string().optional(),
+        muted: z.string().optional(),
+      }).optional(),
+      typography: z.object({
+        fontFamily: z.string().optional(),
+        fontSize: z.string().optional(),
+        headingFontFamily: z.string().optional(),
+        lineHeight: z.string().optional(),
+      }).optional(),
+      layout: z.object({
+        maxWidth: z.string().optional(),
+        headerStyle: z.string().optional(),
+        footerStyle: z.string().optional(),
+      }).optional(),
     }),
   ),
   async (c) => {

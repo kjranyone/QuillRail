@@ -19,8 +19,27 @@ export async function POST(request: NextRequest) {
       email: string;
       password: string;
       siteName?: string;
+      setupSecret?: string;
     };
-    const { name, email, password } = body;
+    const { name, email, password, setupSecret } = body;
+    
+    // Simple hash for Edge environment (In production, use a more robust library if available)
+    const hashPassword = async (pwd: string) => {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(pwd + (process.env.AUTH_SECRET || 'fallback-salt'));
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    };
+
+    // Check SETUP_SECRET if defined in environment
+    const requiredSecret = process.env.SETUP_SECRET;
+    if (requiredSecret && setupSecret !== requiredSecret) {
+      return NextResponse.json(
+        { error: "Invalid setup secret" },
+        { status: 403 },
+      );
+    }
 
     if (!name || !email || !password) {
       return NextResponse.json(
@@ -36,16 +55,31 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    await db.insert(users).values({
-      name,
-      email,
-      role: "admin",
-    });
+    try {
+      await db.transaction(async (tx) => {
+        const [existing] = await tx.select({ count: count() }).from(users);
+        if (existing.count > 0) {
+          throw new Error("Setup already completed");
+        }
+
+        await tx.insert(users).values({
+          name,
+          email,
+          password: await hashPassword(password),
+          role: "admin",
+        });
+      });
+    } catch (e: any) {
+      if (e.message === "Setup already completed") {
+        return NextResponse.json({ error: e.message }, { status: 400 });
+      }
+      throw e;
+    }
 
     return NextResponse.json({ success: true });
-  } catch (error) {
+  } catch (error: any) {
     console.error("Setup error:", error);
-    return NextResponse.json({ error: "Setup failed" }, { status: 500 });
+    return NextResponse.json({ error: "Setup failed", details: error.message }, { status: 500 });
   }
 }
 

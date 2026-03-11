@@ -15,6 +15,16 @@ if (authProvider === "github" && process.env.GITHUB_CLIENT_ID) {
   providers.push(GitHub);
 }
 
+// Hash for Edge environment
+const verifyPassword = async (pwd: string, storedHash: string) => {
+  const encoder = new TextEncoder();
+  const data = encoder.encode(pwd + (process.env.AUTH_SECRET || 'fallback-salt'));
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  const currentHash = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+  return currentHash === storedHash;
+};
+
 if (authProvider === "admin-password" || authProvider === "credentials") {
   providers.push(
     Credentials({
@@ -31,7 +41,6 @@ if (authProvider === "admin-password" || authProvider === "credentials") {
         const email = credentials.email as string;
         const password = credentials.password as string;
 
-        // DB からユーザーを探す
         const [user] = await db
           .select()
           .from(users)
@@ -39,7 +48,6 @@ if (authProvider === "admin-password" || authProvider === "credentials") {
 
         if (!user) return null;
 
-        // パスワード確認 (Credentials なら ADMIN_PASSWORD も環境変数からチェック可)
         if (authProvider === "admin-password") {
           const adminEmail = process.env.ADMIN_EMAIL || "admin@localhost";
           const adminPassword = process.env.ADMIN_PASSWORD || "admin";
@@ -55,9 +63,8 @@ if (authProvider === "admin-password" || authProvider === "credentials") {
           return null;
         }
 
-        // 通常の Credentials プロバイダー (パスワードは D1 に保存されている想定)
-        const storedPassword = (user as any).password;
-        if (storedPassword !== password) {
+        const storedPassword = user.password as string;
+        if (!await verifyPassword(password, storedPassword)) {
           return null;
         }
 
@@ -99,15 +106,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (authProvider === "github") {
           session.user.id = user.id;
           session.user.role = (user as any).role;
-
-          const [result] = await db.select({ count: count() }).from(users);
-          if (result.count === 1 && (user as any).role === "viewer") {
-            await db
-              .update(users)
-              .set({ role: "admin" })
-              .where(eq(users.id, user.id));
-            session.user.role = "admin";
-          }
         } else {
           session.user.id = token.id as string;
           session.user.role = token.role as "admin" | "editor" | "viewer";

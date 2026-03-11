@@ -7,6 +7,7 @@ export const users = sqliteTable('users', {
     .$defaultFn(() => crypto.randomUUID()),
   name: text('name'),
   email: text('email').unique(),
+  password: text('password'), // Add password field
   emailVerified: integer('email_verified', { mode: 'timestamp' }),
   image: text('image'),
   role: text('role').default('viewer').notNull(), // 'admin', 'editor', 'viewer'
@@ -93,3 +94,4 @@ export const posts = sqliteTable('posts', {
     .$defaultFn(() => new Date())
     .notNull(),
 })
+
