@@ -75,6 +75,11 @@ export async function generateMetadata(): Promise<Metadata> {
       apple: "/apple-touch-icon.png",
     },
     manifest: `${siteConfig.url}/site.webmanifest`,
+    alternates: {
+      types: {
+        "application/rss+xml": `${siteConfig.url}/rss.xml`,
+      },
+    },
     robots: {
       index: true,
       follow: true,

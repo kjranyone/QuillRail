@@ -13,6 +13,7 @@ export interface PostRepository {
   create(params: CreatePostParams): Promise<Post>;
   update(id: string, params: UpdatePostParams): Promise<Post | null>;
   delete(id: string): Promise<Post | null>;
+  findRelated(postId: string, limit?: number): Promise<Post[]>;
   count(options?: {
     status?: 'draft' | 'published' | 'archived';
     tagSlug?: string;

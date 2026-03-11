@@ -50,46 +50,73 @@ export default async function PostDetailPage({ params }: PostPageProps) {
     notFound();
   }
 
+  // 関連記事を取得
+  const relatedPosts = await postUseCases.getRelatedPosts(post.id, 3);
+
   return (
-    <article className="max-w-3xl mx-auto px-6 py-16">
-      <header className="mb-12">
-        <div className="flex items-center gap-3 mb-4">
-          <time 
-            className="text-sm text-zinc-400 font-medium"
-            dateTime={post.createdAt.toISOString()}
-          >
-            {post.createdAt.toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric' })}
-          </time>
-          {post.tags && post.tags.map(tag => (
-            <Link 
-              key={tag.id} 
-              href={`/posts?tag=${tag.slug}`}
-              className="text-[10px] font-bold uppercase tracking-widest text-blue-500 bg-blue-50 px-2 py-0.5 rounded"
+    <div className="bg-white min-h-screen">
+      <article className="max-w-3xl mx-auto px-6 py-16">
+        <header className="mb-12">
+          <div className="flex items-center gap-3 mb-4">
+            <time 
+              className="text-sm text-zinc-400 font-medium"
+              dateTime={post.createdAt.toISOString()}
             >
-              {tag.name}
+              {post.createdAt.toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric' })}
+            </time>
+            {post.tags && post.tags.map(tag => (
+              <Link 
+                key={tag.id} 
+                href={`/posts?tag=${tag.slug}`}
+                className="text-[10px] font-bold uppercase tracking-widest text-blue-500 bg-blue-50 px-2 py-0.5 rounded"
+              >
+                {tag.name}
+              </Link>
+            ))}
+          </div>
+          <h1 className="text-4xl sm:text-5xl font-extrabold text-zinc-900 tracking-tight leading-tight">
+            {post.title}
+          </h1>
+        </header>
+
+        <div 
+          className="prose prose-zinc prose-lg max-w-none dark:prose-invert prose-headings:scroll-mt-20 prose-a:text-blue-600 prose-img:rounded-xl"
+          dangerouslySetInnerHTML={{ __html: post.content }} 
+        />
+
+        {/* 関連記事セクション */}
+        {relatedPosts.length > 0 && (
+          <section className="mt-20 pt-10 border-t border-zinc-100">
+            <h2 className="text-xl font-bold text-zinc-900 mb-8 flex items-center gap-2">
+              <span className="w-1 h-6 bg-zinc-900 rounded-full"></span>
+              関連記事
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+              {relatedPosts.map((related) => (
+                <Link key={related.id} href={`/posts/${related.slug}`} className="group block">
+                  <time className="text-[10px] text-zinc-400 block mb-2" dateTime={related.createdAt.toISOString()}>
+                    {related.createdAt.toLocaleDateString('ja-JP')}
+                  </time>
+                  <h3 className="text-sm font-bold text-zinc-800 group-hover:text-blue-600 transition-colors line-clamp-2">
+                    {related.title}
+                  </h3>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <footer className="mt-16 pt-8 border-t border-zinc-100">
+          <div className="flex justify-between items-center">
+            <Link href="/posts" className="text-sm font-semibold text-zinc-600 hover:text-zinc-900 transition-colors flex items-center gap-2">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="h-4 w-4 stroke-current">
+                <path d="M9.25 10.25L6.75 8l2.5-2.25" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              記事一覧に戻る
             </Link>
-          ))}
-        </div>
-        <h1 className="text-4xl sm:text-5xl font-extrabold text-zinc-900 tracking-tight leading-tight">
-          {post.title}
-        </h1>
-      </header>
-
-      <div 
-        className="prose prose-zinc prose-lg max-w-none dark:prose-invert prose-headings:scroll-mt-20 prose-a:text-blue-600 prose-img:rounded-xl"
-        dangerouslySetInnerHTML={{ __html: post.content }} 
-      />
-
-      <footer className="mt-16 pt-8 border-t border-zinc-100">
-        <div className="flex justify-between items-center">
-          <Link href="/posts" className="text-sm font-semibold text-zinc-600 hover:text-zinc-900 transition-colors flex items-center gap-2">
-            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="h-4 w-4 stroke-current">
-              <path d="M9.25 10.25L6.75 8l2.5-2.25" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            記事一覧に戻る
-          </Link>
-        </div>
-      </footer>
-    </article>
+          </div>
+        </footer>
+      </article>
+    </div>
   );
 }

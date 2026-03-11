@@ -9,9 +9,11 @@ import { allPlugins } from "@/plugins";
 import { DrizzlePostRepository } from "@/infrastructure/repositories/drizzle-post-repository";
 import { DrizzleUserRepository } from "@/infrastructure/repositories/drizzle-user-repository";
 import { DrizzleThemeSettingsRepository } from "@/infrastructure/repositories/drizzle-theme-settings-repository";
+import { DrizzleTokenRepository } from "@/infrastructure/repositories/drizzle-token-repository";
 import { PostUseCases } from "@/usecases/post/post-usecases";
 import { AuthorUseCases } from "@/usecases/author/author-usecases";
 import { ThemeUseCases } from "@/usecases/theme/theme-usecases";
+import { PasswordResetUseCases } from "@/usecases/auth/password-reset-usecases";
 import { HTTPException } from "hono/http-exception";
 
 const app = new Hono<{ Variables: { session: any } }>().basePath("/api");
@@ -41,6 +43,8 @@ const userRepository = new DrizzleUserRepository();
 const authorUseCases = new AuthorUseCases(userRepository);
 const themeSettingsRepository = new DrizzleThemeSettingsRepository();
 const themeUseCases = new ThemeUseCases(themeSettingsRepository);
+const tokenRepository = new DrizzleTokenRepository();
+const passwordResetUseCases = new PasswordResetUseCases(userRepository, tokenRepository);
 
 // Initialize Plugins
 registerPlugins(allPlugins, app);
@@ -276,6 +280,44 @@ app.get("/theme-settings", async (c) => {
   const settings = await themeUseCases.getThemeSettings();
   return c.json(settings);
 });
+
+// Password Reset Routes
+app.post(
+  "/auth/forgot-password",
+  zValidator(
+    "json",
+    z.object({
+      email: z.string().email(),
+    }),
+  ),
+  async (c) => {
+    const { email } = c.req.valid("json");
+    await passwordResetUseCases.requestPasswordReset(email);
+    return c.json({ message: "If an account exists, a password reset link has been sent." });
+  },
+);
+
+app.post(
+  "/auth/reset-password",
+  zValidator(
+    "json",
+    z.object({
+      email: z.string().email(),
+      token: z.string().min(1),
+      password: z.string().min(8),
+    }),
+  ),
+  async (c) => {
+    const { email, token, password } = c.req.valid("json");
+    const success = await passwordResetUseCases.resetPassword(email, token, password);
+
+    if (!success) {
+      throw new HTTPException(400, { message: "Invalid or expired token" });
+    }
+
+    return c.json({ message: "Password has been reset successfully." });
+  },
+);
 
 app.put(
   "/theme-settings",

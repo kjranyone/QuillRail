@@ -1,15 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
+import Link from "next/link";
 
 export default function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const resetSuccess = searchParams.get("reset") === "success";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,6 +53,11 @@ export default function LoginForm() {
         </div>
 
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+          {resetSuccess && (
+            <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded text-sm">
+              パスワードが更新されました。新しいパスワードでログインしてください。
+            </div>
+          )}
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded text-sm">
               {error}
@@ -106,8 +115,17 @@ export default function LoginForm() {
           </button>
         </form>
 
-        <div className="mt-4 text-center">
-          <a href="/" className="text-sm text-gray-600 hover:text-gray-900">
+        <div className="mt-4 text-center space-y-2">
+          <Link
+            href="/login/forgot-password"
+            className="block text-sm text-zinc-600 hover:text-zinc-900"
+          >
+            パスワードを忘れた場合
+          </Link>
+          <a
+            href="/"
+            className="block text-sm text-gray-600 hover:text-gray-900"
+          >
             ← サイトに戻る
           </a>
         </div>

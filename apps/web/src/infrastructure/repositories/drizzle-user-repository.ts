@@ -35,6 +35,20 @@ export class DrizzleUserRepository implements UserRepository {
     return toUser(result);
   }
 
+  async findByEmail(email: string): Promise<User | null> {
+    const result = await db.query.users.findFirst({
+      where: eq(users.email, email),
+    });
+    if (!result) return null;
+    return toUser(result);
+  }
+
+  async updatePassword(id: string, passwordHash: string): Promise<void> {
+    await db.update(users)
+      .set({ password: passwordHash })
+      .where(eq(users.id, id));
+  }
+
   async updateAuthorProfile(id: string, profile: Partial<AuthorProfile>): Promise<User | null> {
     const updateData: Record<string, unknown> = {};
 

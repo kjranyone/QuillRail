@@ -36,6 +36,11 @@ export class PostUseCases {
     return await hooks.applyFilters('post:get', post);
   }
 
+  async getRelatedPosts(postId: string, limit?: number): Promise<Post[]> {
+    const related = await this.postRepository.findRelated(postId, limit);
+    return await hooks.applyFilters('posts:related', related, postId);
+  }
+
   async createPost(params: CreatePostParams): Promise<Post> {
     const filteredParams = await hooks.applyFilters('post:before_create', params);
     if (filteredParams.status === 'published' && !filteredParams.publishedAt) {

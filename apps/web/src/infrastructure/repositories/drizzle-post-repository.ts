@@ -196,4 +196,54 @@ export class DrizzlePostRepository implements PostRepository {
     
     return existing;
   }
+
+  async findRelated(postId: string, limit = 3): Promise<Post[]> {
+    // 1. 現在の記事のタグIDを取得
+    const tagIdsQuery = db
+      .select({ tagId: postsToTags.tagId })
+      .from(postsToTags)
+      .where(eq(postsToTags.postId, postId));
+    
+    const tagIdsResults = await tagIdsQuery;
+    const tagIds = tagIdsResults.map(r => r.tagId);
+
+    if (tagIds.length === 0) return [];
+
+    // 2. 同じタグを持つ他の記事を検索 (マッチ数が多い順)
+    const relatedPostIdsQuery = db
+      .select({ 
+        postId: postsToTags.postId,
+        matchCount: sql<number>`count(*)`
+      })
+      .from(postsToTags)
+      .where(
+        and(
+          sql`${postsToTags.tagId} IN ${tagIds}`,
+          sql`${postsToTags.postId} != ${postId}`
+        )
+      )
+      .groupBy(postsToTags.postId)
+      .orderBy(sql`matchCount DESC`, sql`postId DESC`)
+      .limit(limit);
+    
+    const relatedResults = await relatedPostIdsQuery;
+    const postIds = relatedResults.map(r => r.postId);
+
+    if (postIds.length === 0) return [];
+
+    // 3. 記事の詳細を取得
+    const results = await db.query.posts.findMany({
+      where: sql`${posts.id} IN ${postIds}`,
+      orderBy: [desc(posts.createdAt)],
+    });
+
+    const postsWithTags = await Promise.all(
+      results.map(async (p) => ({
+        ...(p as any),
+        tags: await this.getTagsForPost(p.id),
+      }))
+    );
+
+    return postsWithTags as Post[];
+  }
 }

@@ -7,23 +7,16 @@ import { users } from "@/db/schema";
 import { count, eq } from "drizzle-orm";
 import { hooks } from "@/lib/plugins";
 
+import { verifyPassword } from "@/lib/hash";
+
 const authProvider = process.env.AUTH_PROVIDER || "admin-password";
+const authSecret = process.env.AUTH_SECRET || "fallback-salt";
 
 const providers: any[] = [];
 
 if (authProvider === "github" && process.env.GITHUB_CLIENT_ID) {
   providers.push(GitHub);
 }
-
-// Hash for Edge environment
-const verifyPassword = async (pwd: string, storedHash: string) => {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(pwd + (process.env.AUTH_SECRET || 'fallback-salt'));
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  const currentHash = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-  return currentHash === storedHash;
-};
 
 if (authProvider === "admin-password" || authProvider === "credentials") {
   providers.push(
@@ -64,7 +57,7 @@ if (authProvider === "admin-password" || authProvider === "credentials") {
         }
 
         const storedPassword = user.password as string;
-        if (!await verifyPassword(password, storedPassword)) {
+        if (!(await verifyPassword(password, storedPassword, authSecret))) {
           return null;
         }
 
