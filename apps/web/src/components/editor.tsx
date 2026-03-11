@@ -22,6 +22,37 @@ interface EditorProps {
 export function TipTapEditor({ content, onChange }: EditorProps) {
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const uploadImage = useCallback(
+    async (file: File): Promise<string | null> => {
+      setUploading(true);
+      try {
+        const formData = new FormData();
+        formData.append("file", file);
+
+        const response = await fetch("/api/media/upload", {
+          method: "POST",
+          body: formData,
+        });
+
+        if (!response.ok) {
+          const error = (await response.json()) as { error?: string };
+          throw new Error(error.error || "Upload failed");
+        }
+
+        const data = (await response.json()) as { url: string };
+        return data.url;
+      } catch (err) {
+        console.error("Upload error:", err);
+        alert("画像のアップロードに失敗しました");
+        return null;
+      } finally {
+        setUploading(false);
+      }
+    },
+    [],
+  );
+
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -36,7 +67,7 @@ export function TipTapEditor({ content, onChange }: EditorProps) {
       }),
       Image.configure({
         HTMLAttributes: {
-          class: "max-w-full h-auto",
+          class: "max-w-full h-auto rounded-lg shadow-sm my-4",
         },
       }),
       Table.configure({
@@ -53,51 +84,37 @@ export function TipTapEditor({ content, onChange }: EditorProps) {
     editorProps: {
       attributes: {
         class:
-          "prose prose-sm sm:prose-base max-w-none focus:outline-none min-h-[300px] px-4 py-3",
+          "prose prose-sm sm:prose-base max-w-none focus:outline-none min-h-[400px] px-6 py-4 bg-white",
+      },
+      handleDrop: (view, event, slice, moved) => {
+        if (!moved && event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0]) {
+          const file = event.dataTransfer.files[0];
+          if (/image\/(png|jpe?g|gif|webp)/.test(file.type)) {
+            uploadImage(file).then(url => {
+              if (url && editor) {
+                editor.chain().focus().setImage({ src: url }).run();
+              }
+            });
+            return true;
+          }
+        }
+        return false;
       },
     },
   });
 
-  const uploadImage = useCallback(
-    async (file: File) => {
-      if (!editor) return;
-
-      setUploading(true);
-      try {
-        const formData = new FormData();
-        formData.append("file", file);
-
-        const response = await fetch("/api/upload", {
-          method: "POST",
-          body: formData,
-        });
-
-        if (!response.ok) {
-          const error = (await response.json()) as { error?: string };
-          throw new Error(error.error || "Upload failed");
-        }
-
-        const data = (await response.json()) as { url: string };
-        editor.chain().focus().setImage({ src: data.url }).run();
-      } catch (err) {
-        console.error("Upload error:", err);
-        alert("画像のアップロードに失敗しました");
-      } finally {
-        setUploading(false);
-      }
-    },
-    [editor],
-  );
-
   const handleFileSelect = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
-      if (file) {
-        uploadImage(file);
+      if (file && editor) {
+        const url = await uploadImage(file);
+        if (url) {
+          editor.chain().focus().setImage({ src: url }).run();
+        }
       }
       e.target.value = "";
     },
-    [uploadImage],
+    [editor, uploadImage],
   );
 
   const addImage = useCallback(() => {
@@ -119,145 +136,152 @@ export function TipTapEditor({ content, onChange }: EditorProps) {
 
   if (!editor) {
     return (
-      <div className="border border-gray-300 rounded-md p-4 min-h-[300px] bg-gray-50">
-        読み込み中...
+      <div className="border border-gray-300 rounded-md p-4 min-h-[300px] bg-gray-50 flex items-center justify-center text-gray-400">
+        エディタを準備中...
       </div>
     );
   }
 
   return (
-    <div className="border border-gray-300 rounded-md overflow-hidden">
+    <div className="border border-gray-300 rounded-lg overflow-hidden shadow-sm bg-white">
       {/* Toolbar */}
-      <div className="flex flex-wrap gap-1 p-2 border-b border-gray-200 bg-gray-50">
-        <ToolbarButton
-          onClick={() => editor.chain().focus().toggleBold().run()}
-          isActive={editor.isActive("bold")}
-          title="太字"
-        >
-          B
-        </ToolbarButton>
-        <ToolbarButton
-          onClick={() => editor.chain().focus().toggleItalic().run()}
-          isActive={editor.isActive("italic")}
-          title="斜体"
-        >
-          I
-        </ToolbarButton>
-        <ToolbarButton
-          onClick={() => editor.chain().focus().toggleStrike().run()}
-          isActive={editor.isActive("strike")}
-          title="取り消し線"
-        >
-          S
-        </ToolbarButton>
+      <div className="flex flex-wrap items-center gap-1 p-2 border-b border-gray-200 bg-zinc-50/50 sticky top-0 z-10">
+        <div className="flex gap-1 mr-2">
+          <ToolbarButton
+            onClick={() => editor.chain().focus().toggleBold().run()}
+            isActive={editor.isActive("bold")}
+            title="太字"
+          >
+            <span className="font-bold">B</span>
+          </ToolbarButton>
+          <ToolbarButton
+            onClick={() => editor.chain().focus().toggleItalic().run()}
+            isActive={editor.isActive("italic")}
+            title="斜体"
+          >
+            <span className="italic">I</span>
+          </ToolbarButton>
+          <ToolbarButton
+            onClick={() => editor.chain().focus().toggleStrike().run()}
+            isActive={editor.isActive("strike")}
+            title="取り消し線"
+          >
+            <span className="line-through">S</span>
+          </ToolbarButton>
+        </div>
+        
         <ToolbarDivider />
-        <ToolbarButton
-          onClick={() =>
-            editor.chain().focus().toggleHeading({ level: 1 }).run()
-          }
-          isActive={editor.isActive("heading", { level: 1 })}
-          title="見出し1"
-        >
-          H1
-        </ToolbarButton>
-        <ToolbarButton
-          onClick={() =>
-            editor.chain().focus().toggleHeading({ level: 2 }).run()
-          }
-          isActive={editor.isActive("heading", { level: 2 })}
-          title="見出し2"
-        >
-          H2
-        </ToolbarButton>
-        <ToolbarButton
-          onClick={() =>
-            editor.chain().focus().toggleHeading({ level: 3 }).run()
-          }
-          isActive={editor.isActive("heading", { level: 3 })}
-          title="見出し3"
-        >
-          H3
-        </ToolbarButton>
+        
+        <div className="flex gap-1 mx-2">
+          <ToolbarButton
+            onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
+            isActive={editor.isActive("heading", { level: 1 })}
+            title="見出し1"
+          >
+            H1
+          </ToolbarButton>
+          <ToolbarButton
+            onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
+            isActive={editor.isActive("heading", { level: 2 })}
+            title="見出し2"
+          >
+            H2
+          </ToolbarButton>
+          <ToolbarButton
+            onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
+            isActive={editor.isActive("heading", { level: 3 })}
+            title="見出し3"
+          >
+            H3
+          </ToolbarButton>
+        </div>
+
         <ToolbarDivider />
-        <ToolbarButton
-          onClick={() => editor.chain().focus().toggleBulletList().run()}
-          isActive={editor.isActive("bulletList")}
-          title="箇条書き"
-        >
-          •
-        </ToolbarButton>
-        <ToolbarButton
-          onClick={() => editor.chain().focus().toggleOrderedList().run()}
-          isActive={editor.isActive("orderedList")}
-          title="番号付きリスト"
-        >
-          1.
-        </ToolbarButton>
-        <ToolbarButton
-          onClick={() => editor.chain().focus().toggleBlockquote().run()}
-          isActive={editor.isActive("blockquote")}
-          title="引用"
-        >
-          &ldquo;
-        </ToolbarButton>
+
+        <div className="flex gap-1 mx-2">
+          <ToolbarButton
+            onClick={() => editor.chain().focus().toggleBulletList().run()}
+            isActive={editor.isActive("bulletList")}
+            title="箇条書き"
+          >
+            •
+          </ToolbarButton>
+          <ToolbarButton
+            onClick={() => editor.chain().focus().toggleOrderedList().run()}
+            isActive={editor.isActive("orderedList")}
+            title="番号付きリスト"
+          >
+            1.
+          </ToolbarButton>
+          <ToolbarButton
+            onClick={() => editor.chain().focus().toggleBlockquote().run()}
+            isActive={editor.isActive("blockquote")}
+            title="引用"
+          >
+            &ldquo;
+          </ToolbarButton>
+        </div>
+
         <ToolbarDivider />
-        <ToolbarButton
-          onClick={() => editor.chain().focus().toggleCodeBlock().run()}
-          isActive={editor.isActive("codeBlock")}
-          title="コードブロック"
-        >
-          {"</>"}
-        </ToolbarButton>
-        <ToolbarButton
-          onClick={addImage}
-          isActive={false}
-          title="画像URLを挿入"
-        >
-          🔗
-        </ToolbarButton>
-        <ToolbarButton
-          onClick={() => fileInputRef.current?.click()}
-          isActive={false}
-          title={uploading ? "アップロード中..." : "画像をアップロード"}
-          disabled={uploading}
-        >
-          {uploading ? "⏳" : "📷"}
-        </ToolbarButton>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/jpeg,image/png,image/gif,image/webp"
-          onChange={handleFileSelect}
-          className="hidden"
-        />
-        <ToolbarButton onClick={addTable} isActive={false} title="表を挿入">
-          ⊞
-        </ToolbarButton>
-        <ToolbarDivider />
-        <ToolbarButton
-          onClick={() => editor.chain().focus().setHorizontalRule().run()}
-          isActive={false}
-          title="水平線"
-        >
-          ―
-        </ToolbarButton>
-        <ToolbarButton
-          onClick={() => editor.chain().focus().undo().run()}
-          isActive={false}
-          title="元に戻す"
-        >
-          ↩
-        </ToolbarButton>
-        <ToolbarButton
-          onClick={() => editor.chain().focus().redo().run()}
-          isActive={false}
-          title="やり直し"
-        >
-          ↪
-        </ToolbarButton>
+
+        <div className="flex gap-1 mx-2">
+          <ToolbarButton
+            onClick={() => editor.chain().focus().toggleCodeBlock().run()}
+            isActive={editor.isActive("codeBlock")}
+            title="コードブロック"
+          >
+            {"</>"}
+          </ToolbarButton>
+          <ToolbarButton
+            onClick={addImage}
+            isActive={false}
+            title="画像URLを挿入"
+          >
+            🔗
+          </ToolbarButton>
+          <ToolbarButton
+            onClick={() => fileInputRef.current?.click()}
+            isActive={false}
+            title={uploading ? "アップロード中..." : "画像をアップロード"}
+            disabled={uploading}
+          >
+            {uploading ? "⏳" : "📷"}
+          </ToolbarButton>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/gif,image/webp"
+            onChange={handleFileSelect}
+            className="hidden"
+          />
+          <ToolbarButton onClick={addTable} isActive={false} title="表を挿入">
+            ⊞
+          </ToolbarButton>
+        </div>
+
+        <div className="flex-1" />
+
+        <div className="flex gap-1 ml-2">
+          <ToolbarButton
+            onClick={() => editor.chain().focus().undo().run()}
+            isActive={false}
+            title="元に戻す"
+          >
+            ↩
+          </ToolbarButton>
+          <ToolbarButton
+            onClick={() => editor.chain().focus().redo().run()}
+            isActive={false}
+            title="やり直し"
+          >
+            ↪
+          </ToolbarButton>
+        </div>
       </div>
       {/* Editor Content */}
-      <EditorContent editor={editor} />
+      <div className="bg-white">
+        <EditorContent editor={editor} />
+      </div>
     </div>
   );
 }
@@ -281,11 +305,11 @@ function ToolbarButton({
       onClick={onClick}
       title={title}
       disabled={disabled}
-      className={`px-2 py-1 rounded text-sm font-medium transition-colors ${
+      className={`min-w-[32px] h-8 flex items-center justify-center rounded transition-all ${
         isActive
-          ? "bg-zinc-900 text-white"
-          : "bg-white text-gray-700 hover:bg-gray-100 border border-gray-200"
-      } ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
+          ? "bg-zinc-900 text-white shadow-sm"
+          : "text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900"
+      } ${disabled ? "opacity-30 cursor-not-allowed" : ""}`}
     >
       {children}
     </button>
@@ -293,5 +317,5 @@ function ToolbarButton({
 }
 
 function ToolbarDivider() {
-  return <div className="w-px h-6 bg-gray-300 self-center mx-1" />;
+  return <div className="w-[1px] h-4 bg-zinc-300 self-center" />;
 }

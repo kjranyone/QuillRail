@@ -148,7 +148,7 @@ export default function SetupForm() {
           </div>
 
           <div>
-            <label htmlFor="password" multiline className="block text-sm font-bold text-gray-700 mb-1">
+            <label htmlFor="password" className="block text-sm font-bold text-gray-700 mb-1">
               ログインパスワード
             </label>
             <p className="text-xs text-gray-500 mb-2">管理者としてログインするためのパスワードです</p>
