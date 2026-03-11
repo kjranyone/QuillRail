@@ -75,6 +75,28 @@ export const themeSettings = sqliteTable('theme_settings', {
     .notNull(),
 })
 
+export const tags = sqliteTable('tags', {
+  id: text('id')
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
+  name: text('name').notNull().unique(),
+  slug: text('slug').notNull().unique(),
+  createdAt: integer('created_at', { mode: 'timestamp' })
+    .$defaultFn(() => new Date())
+    .notNull(),
+})
+
+export const postsToTags = sqliteTable('posts_to_tags', {
+  postId: text('post_id')
+    .notNull()
+    .references(() => posts.id, { onDelete: 'cascade' }),
+  tagId: text('tag_id')
+    .notNull()
+    .references(() => tags.id, { onDelete: 'cascade' }),
+}, (t) => ({
+  pk: primaryKey({ columns: [t.postId, t.tagId] }),
+}))
+
 export const posts = sqliteTable('posts', {
   id: text('id')
     .primaryKey()

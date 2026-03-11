@@ -71,7 +71,7 @@ app.use("*", async (c, next) => {
   await next();
 });
 
-// Post routes with Pagination
+// Post routes with Pagination, Search, and Tag
 app.get(
   "/posts",
   zValidator(
@@ -79,11 +79,20 @@ app.get(
     z.object({
       limit: z.string().optional().transform((v) => (v ? parseInt(v) : 10)),
       offset: z.string().optional().transform((v) => (v ? parseInt(v) : 0)),
+      status: z.enum(["draft", "published", "archived"]).optional(),
+      q: z.string().optional(),
+      tag: z.string().optional(),
     }),
   ),
   async (c) => {
-    const { limit, offset } = c.req.valid("query");
-    const allPosts = await postUseCases.getAllPosts(limit, offset);
+    const { limit, offset, status, q, tag } = c.req.valid("query");
+    const allPosts = await postUseCases.getAllPosts({
+      limit,
+      offset,
+      status,
+      searchQuery: q,
+      tagSlug: tag,
+    });
     return c.json(allPosts);
   },
 );
@@ -109,6 +118,7 @@ app.post(
       content: z.string().min(1),
       slug: z.string().min(1).optional(),
       status: z.enum(["draft", "published", "archived"]).optional(),
+      tagNames: z.array(z.string()).optional(),
     }),
   ),
   async (c) => {
@@ -134,6 +144,7 @@ app.put(
       content: z.string().min(1).optional(),
       slug: z.string().min(1).optional(),
       status: z.enum(["draft", "published", "archived"]).optional(),
+      tagNames: z.array(z.string()).optional(),
     }),
   ),
   async (c) => {

@@ -2,6 +2,7 @@ import { DrizzlePostRepository } from "@/infrastructure/repositories/drizzle-pos
 import { PostUseCases } from "@/usecases/post/post-usecases";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,6 @@ export async function generateMetadata({ params }: PostPageProps): Promise<Metad
       description,
       type: "article",
       publishedTime: post.publishedAt?.toISOString() || post.createdAt.toISOString(),
-      // 実際には動的なOGP画像生成URLを指定したい
       images: [`/api/og?title=${encodeURIComponent(post.title)}`],
     },
     twitter: {
@@ -53,18 +53,28 @@ export default async function PostDetailPage({ params }: PostPageProps) {
   return (
     <article className="max-w-3xl mx-auto px-6 py-16">
       <header className="mb-12">
-        <time 
-          className="text-sm text-zinc-400 font-medium mb-4 block"
-          dateTime={post.createdAt.toISOString()}
-        >
-          {post.createdAt.toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric' })}
-        </time>
+        <div className="flex items-center gap-3 mb-4">
+          <time 
+            className="text-sm text-zinc-400 font-medium"
+            dateTime={post.createdAt.toISOString()}
+          >
+            {post.createdAt.toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric' })}
+          </time>
+          {post.tags && post.tags.map(tag => (
+            <Link 
+              key={tag.id} 
+              href={`/posts?tag=${tag.slug}`}
+              className="text-[10px] font-bold uppercase tracking-widest text-blue-500 bg-blue-50 px-2 py-0.5 rounded"
+            >
+              {tag.name}
+            </Link>
+          ))}
+        </div>
         <h1 className="text-4xl sm:text-5xl font-extrabold text-zinc-900 tracking-tight leading-tight">
           {post.title}
         </h1>
       </header>
 
-      {/* 記事本文: TipTapのHTMLをそのまま出力 */}
       <div 
         className="prose prose-zinc prose-lg max-w-none dark:prose-invert prose-headings:scroll-mt-20 prose-a:text-blue-600 prose-img:rounded-xl"
         dangerouslySetInnerHTML={{ __html: post.content }} 
@@ -83,6 +93,3 @@ export default async function PostDetailPage({ params }: PostPageProps) {
     </article>
   );
 }
-
-// Linkコンポーネントが必要なため追加
-import Link from "next/link";

@@ -1,3 +1,5 @@
+import { Tag } from './tag';
+
 export interface Post {
   id: string;
   title: string;
@@ -8,6 +10,7 @@ export interface Post {
   publishedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  tags?: Tag[];
 }
 
 export interface CreatePostParams {
@@ -18,6 +21,7 @@ export interface CreatePostParams {
   authorId: string;
   publishedAt?: Date | null;
   createdAt?: Date;
+  tagNames?: string[];
 }
 
 export interface UpdatePostParams {
@@ -27,4 +31,5 @@ export interface UpdatePostParams {
   status?: 'draft' | 'published' | 'archived';
   publishedAt?: Date | null;
   updatedAt: Date;
+  tagNames?: string[];
 }

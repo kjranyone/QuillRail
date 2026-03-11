@@ -4,52 +4,75 @@ import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
-export default async function PublicPostsPage() {
+interface PostsPageProps {
+  searchParams: Promise<{ q?: string; tag?: string }>;
+}
+
+export default async function PublicPostsPage({ searchParams }: PostsPageProps) {
+  const { q, tag } = await searchParams;
   const postRepository = new DrizzlePostRepository();
   const postUseCases = new PostUseCases(postRepository);
   
-  // 公開済みの記事のみを取得するのが本来ですが、
-  // 現状は全取得し、フィルターがかかることを期待します
-  const allPosts = await postUseCases.getAllPosts();
-  const publishedPosts = allPosts.filter(p => p.status === 'published');
+  const publishedPosts = await postUseCases.getAllPosts({
+    status: 'published',
+    searchQuery: q,
+    tagSlug: tag,
+  });
 
   return (
     <div className="max-w-3xl mx-auto px-6 py-12">
       <header className="mb-12">
-        <h1 className="text-4xl font-extrabold text-zinc-900 tracking-tight">Blog Posts</h1>
-        <p className="text-zinc-500 mt-2 text-lg">最新の投稿をお届けします。</p>
+        <h1 className="text-4xl font-extrabold text-zinc-900 tracking-tight">
+          {tag ? `#${tag}` : q ? `"${q}" の検索結果` : 'Blog Posts'}
+        </h1>
+        <p className="text-zinc-500 mt-2 text-lg">
+          {publishedPosts.length} 件の記事が見つかりました。
+        </p>
+        
+        {/* Simple Search Bar */}
+        <form action="/posts" className="mt-6 flex gap-2">
+          <input 
+            name="q" 
+            defaultValue={q}
+            placeholder="記事を検索..." 
+            className="flex-1 px-4 py-2 border border-zinc-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-zinc-500"
+          />
+          <button className="px-6 py-2 bg-zinc-900 text-white rounded-lg font-bold">検索</button>
+        </form>
       </header>
 
-      <div className="space-y-10">
+      <div className="space-y-16">
         {publishedPosts.length === 0 ? (
-          <p className="text-zinc-500 py-12 text-center border-2 border-dashed border-zinc-200 rounded-xl">
-            まだ投稿がありません。
-          </p>
+          <div className="text-center py-20 border-2 border-dashed border-zinc-100 rounded-2xl">
+            <p className="text-zinc-400">該当する記事はありませんでした。</p>
+            <Link href="/posts" className="text-blue-500 mt-4 inline-block font-medium">全ての記事を見る</Link>
+          </div>
         ) : (
           publishedPosts.map((post) => (
-            <article key={post.id} className="group relative flex flex-col items-start">
+            <article key={post.id} className="group flex flex-col items-start">
+              <div className="flex items-center gap-3 mb-3">
+                <time className="text-sm text-zinc-400" dateTime={post.createdAt.toISOString()}>
+                  {post.createdAt.toLocaleDateString('ja-JP')}
+                </time>
+                {post.tags && post.tags.map(tag => (
+                  <Link 
+                    key={tag.id} 
+                    href={`/posts?tag=${tag.slug}`}
+                    className="text-[10px] font-bold uppercase tracking-widest text-blue-500 bg-blue-50 px-2 py-0.5 rounded"
+                  >
+                    {tag.name}
+                  </Link>
+                ))}
+              </div>
               <h2 className="text-2xl font-bold text-zinc-800 group-hover:text-blue-600 transition-colors">
-                <Link href={`/posts/${post.slug}`}>
-                  <span className="absolute -inset-x-4 -inset-y-6 z-20 sm:-inset-x-6 sm:rounded-2xl" />
-                  <span className="relative z-10">{post.title}</span>
-                </Link>
+                <Link href={`/posts/${post.slug}`}>{post.title}</Link>
               </h2>
-              <time className="relative z-10 order-first mb-3 flex items-center text-sm text-zinc-400 pl-3.5" dateTime={post.createdAt.toISOString()}>
-                <span className="absolute inset-y-0 left-0 flex items-center" aria-hidden="true">
-                  <span className="h-4 w-0.5 rounded-full bg-zinc-200" />
-                </span>
-                {post.createdAt.toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric' })}
-              </time>
-              <p className="relative z-10 mt-2 text-sm text-zinc-600 line-clamp-3">
-                {/* プレーンテキストのみを抽出する簡易処理 */}
+              <p className="mt-3 text-zinc-600 leading-relaxed line-clamp-3">
                 {post.content.replace(/<[^>]*>?/gm, '').substring(0, 160)}...
               </p>
-              <div aria-hidden="true" className="relative z-10 mt-4 flex items-center text-sm font-medium text-blue-500">
-                続きを読む
-                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="ml-1 h-4 w-4 stroke-current">
-                  <path d="M6.75 5.75 9.25 8l-2.5 2.25" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </div>
+              <Link href={`/posts/${post.slug}`} className="mt-4 text-sm font-bold text-zinc-900 group-hover:translate-x-1 transition-transform inline-flex items-center gap-1">
+                続きを読む <span>→</span>
+              </Link>
             </article>
           ))
         )}

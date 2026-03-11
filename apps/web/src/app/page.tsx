@@ -18,7 +18,7 @@ export default async function Home() {
   const settings = await getCachedThemeSettings();
   
   // 最新の公開記事を5件取得
-  const allPosts = await postUseCases.getAllPosts(5);
+  const allPosts = await postUseCases.getAllPosts({ limit: 5 });
   const latestPosts = allPosts.filter(p => p.status === 'published');
 
   return (

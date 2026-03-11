@@ -5,9 +5,23 @@ import { hooks } from '@/lib/plugins';
 export class PostUseCases {
   constructor(private postRepository: PostRepository) {}
 
-  async getAllPosts(limit?: number, offset?: number): Promise<Post[]> {
-    const posts = await this.postRepository.findAll(limit, offset);
+  async getAllPosts(options?: {
+    limit?: number;
+    offset?: number;
+    status?: 'draft' | 'published' | 'archived';
+    tagSlug?: string;
+    searchQuery?: string;
+  }): Promise<Post[]> {
+    const posts = await this.postRepository.findAll(options);
     return await hooks.applyFilters('posts:list', posts);
+  }
+
+  async countPosts(options?: {
+    status?: 'draft' | 'published' | 'archived';
+    tagSlug?: string;
+    searchQuery?: string;
+  }): Promise<number> {
+    return await this.postRepository.count(options);
   }
 
   async getPostById(id: string): Promise<Post | null> {

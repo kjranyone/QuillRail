@@ -10,6 +10,7 @@ export default function NewPostPage() {
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
   const [content, setContent] = useState("");
+  const [tags, setTags] = useState("");
   const [status, setStatus] = useState<"draft" | "published">("draft");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,11 +34,14 @@ export default function NewPostPage() {
     setIsSubmitting(true);
     setError(null);
 
+    // カンマ区切りのタグを配列に変換
+    const tagNames = tags.split(',').map(t => t.trim()).filter(t => t !== "");
+
     try {
       const res = await fetch("/api/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, slug, content, status }),
+        body: JSON.stringify({ title, slug, content, status, tagNames }),
       });
 
       if (!res.ok) {
@@ -56,98 +60,106 @@ export default function NewPostPage() {
   return (
     <div className="p-8 max-w-4xl mx-auto font-sans">
       <div className="flex justify-between items-center mb-8">
-        <h1 className="text-3xl font-bold">新規記事作成</h1>
+        <h1 className="text-3xl font-bold text-zinc-900">新規記事作成</h1>
         <Link
           href="/admin/posts"
-          className="text-gray-600 hover:text-gray-900 transition-colors"
+          className="text-zinc-500 hover:text-zinc-900 transition-colors text-sm font-medium"
         >
           ← 記事一覧に戻る
         </Link>
       </div>
 
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md mb-6">
+        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md mb-6 text-sm">
           {error}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <div>
-          <label
-            htmlFor="title"
-            className="block text-sm font-medium text-gray-700 mb-1"
-          >
-            タイトル
-          </label>
-          <input
-            id="title"
-            type="text"
-            value={title}
-            onChange={(e) => handleTitleChange(e.target.value)}
-            required
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
-          />
+      <form onSubmit={handleSubmit} className="space-y-8">
+        <div className="space-y-4">
+          <div>
+            <label htmlFor="title" className="block text-sm font-bold text-zinc-700 mb-1">
+              タイトル
+            </label>
+            <input
+              id="title"
+              type="text"
+              value={title}
+              onChange={(e) => handleTitleChange(e.target.value)}
+              required
+              placeholder="記事のタイトル"
+              className="w-full px-4 py-3 border border-zinc-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-zinc-500 text-xl font-bold"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="slug" className="block text-sm font-bold text-zinc-700 mb-1">
+                スラッグ
+              </label>
+              <input
+                id="slug"
+                type="text"
+                value={slug}
+                onChange={(e) => setSlug(e.target.value)}
+                required
+                className="w-full px-3 py-2 border border-zinc-200 rounded-md focus:outline-none focus:ring-2 focus:ring-zinc-500 font-mono text-sm"
+              />
+            </div>
+            <div>
+              <label htmlFor="tags" className="block text-sm font-bold text-zinc-700 mb-1">
+                タグ
+              </label>
+              <input
+                id="tags"
+                type="text"
+                value={tags}
+                onChange={(e) => setTags(e.target.value)}
+                placeholder="Next.js, TypeScript, AI (カンマ区切り)"
+                className="w-full px-3 py-2 border border-zinc-200 rounded-md focus:outline-none focus:ring-2 focus:ring-zinc-500 text-sm"
+              />
+            </div>
+          </div>
         </div>
 
         <div>
-          <label
-            htmlFor="slug"
-            className="block text-sm font-medium text-gray-700 mb-1"
-          >
-            スラッグ
-          </label>
-          <input
-            id="slug"
-            type="text"
-            value={slug}
-            onChange={(e) => setSlug(e.target.value)}
-            required
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
-          />
-        </div>
-
-        <div>
-          <label
-            htmlFor="content"
-            className="block text-sm font-medium text-gray-700 mb-1"
-          >
-            コンテンツ
+          <label htmlFor="content" className="block text-sm font-bold text-zinc-700 mb-2">
+            本文
           </label>
           <TipTapEditor content={content} onChange={setContent} />
         </div>
 
-        <div>
-          <label
-            htmlFor="status"
-            className="block text-sm font-medium text-gray-700 mb-1"
-          >
-            ステータス
-          </label>
-          <select
-            id="status"
-            value={status}
-            onChange={(e) => setStatus(e.target.value as "draft" | "published")}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
-          >
-            <option value="draft">下書き</option>
-            <option value="published">公開</option>
-          </select>
-        </div>
+        <div className="flex items-center justify-between pt-6 border-t border-zinc-100">
+          <div>
+            <label htmlFor="status" className="sr-only">
+              ステータス
+            </label>
+            <select
+              id="status"
+              value={status}
+              onChange={(e) => setStatus(e.target.value as "draft" | "published")}
+              className="px-3 py-2 border border-zinc-200 rounded-md focus:outline-none focus:ring-2 focus:ring-zinc-500 text-sm bg-white"
+            >
+              <option value="draft">下書きとして保存</option>
+              <option value="published">今すぐ公開</option>
+            </select>
+          </div>
 
-        <div className="flex gap-4">
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="bg-black text-white px-6 py-2 rounded-md hover:bg-zinc-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {isSubmitting ? "作成中..." : "記事を作成"}
-          </button>
-          <Link
-            href="/admin/posts"
-            className="px-6 py-2 border border-gray-300 rounded-md hover:bg-gray-50 transition-colors"
-          >
-            キャンセル
-          </Link>
+          <div className="flex gap-3">
+            <Link
+              href="/admin/posts"
+              className="px-6 py-2 text-zinc-500 hover:text-zinc-900 transition-colors text-sm font-bold"
+            >
+              キャンセル
+            </Link>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="bg-zinc-900 text-white px-8 py-2.5 rounded-full hover:bg-zinc-800 transition-all font-bold shadow-lg shadow-zinc-200 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isSubmitting ? "保存中..." : status === 'published' ? "記事を公開" : "下書きを保存"}
+            </button>
+          </div>
         </div>
       </form>
     </div>
