@@ -31,27 +31,20 @@ if (authProvider === "admin-password" || authProvider === "credentials") {
         const email = credentials.email as string;
         const password = credentials.password as string;
 
+        // DB からユーザーを探す
+        const [user] = await db
+          .select()
+          .from(users)
+          .where(eq(users.email, email));
+
+        if (!user) return null;
+
+        // パスワード確認 (Credentials なら ADMIN_PASSWORD も環境変数からチェック可)
         if (authProvider === "admin-password") {
           const adminEmail = process.env.ADMIN_EMAIL || "admin@localhost";
           const adminPassword = process.env.ADMIN_PASSWORD || "admin";
 
           if (email === adminEmail && password === adminPassword) {
-            let [user] = await db
-              .select()
-              .from(users)
-              .where(eq(users.email, email));
-
-            if (!user) {
-              [user] = await db
-                .insert(users)
-                .values({
-                  email,
-                  name: "Admin",
-                  role: "admin",
-                })
-                .returning();
-            }
-
             return {
               id: user.id,
               email: user.email,
@@ -62,30 +55,18 @@ if (authProvider === "admin-password" || authProvider === "credentials") {
           return null;
         }
 
-        if (authProvider === "credentials") {
-          const [user] = await db
-            .select()
-            .from(users)
-            .where(eq(users.email, email));
-
-          if (!user) return null;
-
-          // For credentials provider, password verification would go here
-          // For now, we'll use a simple comparison (should use bcrypt in production)
-          const storedPassword = (user as any).password;
-          if (storedPassword !== password) {
-            return null;
-          }
-
-          return {
-            id: user.id,
-            email: user.email,
-            name: user.name,
-            role: user.role as "admin" | "editor" | "viewer",
-          };
+        // 通常の Credentials プロバイダー (パスワードは D1 に保存されている想定)
+        const storedPassword = (user as any).password;
+        if (storedPassword !== password) {
+          return null;
         }
 
-        return null;
+        return {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          role: user.role as "admin" | "editor" | "viewer",
+        };
       },
     }),
   );
