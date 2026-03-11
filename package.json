@@ -1,0 +1,31 @@
+{
+  "name": "quillrail-monorepo",
+  "private": true,
+  "packageManager": "pnpm@10.5.2",
+  "scripts": {
+    "build": "turbo build",
+    "dev": "turbo dev",
+    "lint": "turbo lint",
+    "test": "turbo test",
+    "format": "prettier --write \"**/*.{ts,tsx,md}\"",
+    "test:e2e": "turbo test --filter=e2e",
+    "deploy": "bash scripts/deploy.sh",
+    "deploy:preview": "bash scripts/deploy.sh preview"
+  },
+  "devDependencies": {
+    "turbo": "^2.8.12",
+    "prettier": "^3.8.1"
+  },
+  "pnpm": {
+    "peerDependencyRules": {
+      "ignoreMissing": [
+        "vercel"
+      ]
+    },
+    "overrides": {
+      "next": "16.1.6",
+      "react": "19.2.4",
+      "react-dom": "19.2.4"
+    }
+  }
+}
