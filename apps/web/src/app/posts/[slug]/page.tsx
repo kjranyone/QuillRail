@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { stripHtml } from "@/lib/sanitize";
+import { sanitizeHtml, stripHtml } from "@/lib/sanitize";
 import { useCases } from "@/lib/usecases";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -60,6 +60,7 @@ export default async function PostDetailPage({ params }: PostPageProps) {
     notFound();
   }
 
+  const safeContent = await sanitizeHtml(post.content);
   const relatedPosts = await getRelatedPosts(post.id, 3);
 
   return (
@@ -95,7 +96,7 @@ export default async function PostDetailPage({ params }: PostPageProps) {
 
         <div
           className="prose prose-zinc prose-lg max-w-none dark:prose-invert prose-headings:scroll-mt-20 prose-a:text-blue-600 prose-img:rounded-xl"
-          dangerouslySetInnerHTML={{ __html: post.content }}
+          dangerouslySetInnerHTML={{ __html: safeContent }}
         />
 
         {relatedPosts.length > 0 && (

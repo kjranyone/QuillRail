@@ -4,23 +4,45 @@ import { getCachedThemeSettings } from "@/lib/theme";
 const DANGEROUS_CSS =
   /url\s*\(|@import|expression\s*\(|behavior\s*\(|-moz-binding/i;
 
+/**
+ * Decode CSS escape sequences (e.g. \75, \72\6C → "url") before
+ * checking for dangerous patterns. This prevents bypass via CSS escapes.
+ */
+function decodeCssEscapes(str: string): string {
+  // Handle backslash followed by 1-6 hex digits (CSS escape sequence)
+  return str.replace(
+    /\\([0-9a-fA-F]{1,6})\s?/g,
+    (_, hex) => {
+      const cp = parseInt(hex, 16);
+      // Clamp to valid Unicode range to avoid RangeError from String.fromCodePoint
+      return String.fromCodePoint(cp > 0x10ffff ? 0xfffd : cp);
+    },
+  );
+}
+
 function sanitizeCustomCss(css: string): string {
-  const stripped = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  // Decode CSS escape sequences to detect obfuscated dangerous patterns
+  const decoded = decodeCssEscapes(css);
+  const stripped = decoded.replace(/\/\*[\s\S]*?\*\//g, "");
   if (DANGEROUS_CSS.test(stripped)) {
     return "";
   }
-  return css.replace(/<\/style/gi, "<\\/style");
+  // Escape < to prevent HTML injection (</style> and <script>)
+  return css.replace(/</g, "\\3c ");
 }
 
 function sanitizeCssValue(value: string): string {
   if (/[{};]/.test(value)) {
     return "";
   }
-  const stripped = value.replace(/\/\*[\s\S]*?\*\//g, "");
+  // Decode CSS escape sequences to detect obfuscated dangerous patterns
+  const decoded = decodeCssEscapes(value);
+  const stripped = decoded.replace(/\/\*[\s\S]*?\*\//g, "");
   if (DANGEROUS_CSS.test(stripped)) {
     return "";
   }
-  return value.replace(/<\/style/gi, "<\\/style");
+  // Escape < to prevent HTML injection
+  return value.replace(/</g, "\\3c ");
 }
 
 function generateCssVars(settings: ThemeSettings): string {

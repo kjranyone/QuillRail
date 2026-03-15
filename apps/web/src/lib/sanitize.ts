@@ -1,5 +1,24 @@
-import { transform } from "ultrahtml";
+import { transform, type Transformer, type ElementNode } from "ultrahtml";
 import sanitize from "ultrahtml/transformers/sanitize";
+
+const ALLOWED_HREF_PROTOCOLS = /^(https?:|mailto:|tel:|#|\/)/i;
+
+/**
+ * Post-sanitize transformer that strips dangerous href protocols
+ * (e.g. javascript:, data:, vbscript:) from anchor tags.
+ */
+function filterDangerousHrefProtocols(): Transformer {
+  return (node) => {
+    if (node.type === 1 && (node as ElementNode).name === "a") {
+      const attrs = (node as ElementNode).attributes;
+      const href = attrs.href;
+      if (typeof href === "string" && !ALLOWED_HREF_PROTOCOLS.test(href)) {
+        delete attrs.href;
+      }
+    }
+    return node;
+  };
+}
 
 const SANITIZE_OPTIONS = {
   allowElements: [
@@ -45,10 +64,13 @@ const SANITIZE_OPTIONS = {
     div: ["class"],
     span: ["class"],
   },
-} as const;
+};
 
 export async function sanitizeHtml(input: string): Promise<string> {
-  return await transform(input, [sanitize(SANITIZE_OPTIONS)]);
+  return await transform(input, [
+    sanitize(SANITIZE_OPTIONS),
+    filterDangerousHrefProtocols(),
+  ]);
 }
 
 export async function stripHtml(input: string): Promise<string> {

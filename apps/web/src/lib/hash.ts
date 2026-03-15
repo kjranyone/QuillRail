@@ -2,10 +2,20 @@ const PBKDF2_ITERATIONS = 600000;
 const SALT_LENGTH = 16;
 
 function timingSafeEqualHex(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
+  // Use a constant-time comparison approach: if lengths differ,
+  // compare against a dummy value of the correct length to avoid
+  // leaking timing information about the length mismatch.
   const encoder = new TextEncoder();
   const aBytes = encoder.encode(a);
   const bBytes = encoder.encode(b);
+
+  if (aBytes.length !== bBytes.length) {
+    // Still perform a comparison with a dummy to keep constant time
+    const dummy = new Uint8Array(aBytes.length);
+    crypto.subtle.timingSafeEqual(aBytes, dummy);
+    return false;
+  }
+
   return crypto.subtle.timingSafeEqual(aBytes, bBytes);
 }
 

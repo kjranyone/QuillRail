@@ -11,30 +11,11 @@ import { DrizzleUserRepository } from "@/infrastructure/repositories/drizzle-use
 import type { Provider } from "next-auth/providers";
 
 const userRepo = new DrizzleUserRepository();
-const passwordChangedAtCache = new Map<string, Date>();
-let cacheExpiry = 0;
-const CACHE_TTL = 30 * 1000;
-const MAX_CACHE_SIZE = 1000;
 
-async function getPasswordChangedAt(id: string): Promise<Date | null> {
-  const now = Date.now();
-  if (now > cacheExpiry) {
-    passwordChangedAtCache.clear();
-    cacheExpiry = now + CACHE_TTL;
-  }
-  if (passwordChangedAtCache.has(id)) {
-    return passwordChangedAtCache.get(id) ?? null;
-  }
-  // Prevent unbounded cache growth within a TTL window
-  if (passwordChangedAtCache.size >= MAX_CACHE_SIZE) {
-    passwordChangedAtCache.clear();
-  }
-  const result = await userRepo.getPasswordChangedAt(id);
-  if (result) {
-    passwordChangedAtCache.set(id, result);
-  }
-  return result;
-}
+// NOTE: In-memory caching is ineffective on Cloudflare Workers because each
+// request runs in an isolated isolate. The cache is always empty on startup.
+// We query the DB directly on every jwt callback invocation instead.
+// If performance becomes a concern, consider using KV or Durable Objects.
 
 const authProvider = process.env.AUTH_PROVIDER || "admin-password";
 
@@ -116,26 +97,26 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   callbacks: {
     async jwt({ token, user }) {
+      // Initial sign-in: populate token from user object
       if (user) {
-        const changedAt = await getPasswordChangedAt(user.id!);
+        const changedAt = await userRepo.getPasswordChangedAt(user.id!);
         token.id = user.id;
         token.role = user.role;
         token.passwordChangedAt = changedAt?.toISOString() ?? null;
         return token;
       }
 
-      if (token.id && !token.role) {
-        return token;
-      }
-
+      // Subsequent token refreshes: check if password was changed
       if (token.id) {
-        const changedAt = await getPasswordChangedAt(token.id as string);
+        const changedAt = await userRepo.getPasswordChangedAt(token.id as string);
         const tokenChangedAt = token.passwordChangedAt as string | null;
         if (
           changedAt &&
           (!tokenChangedAt || new Date(changedAt) > new Date(tokenChangedAt))
         ) {
-          return {};
+          // Password was changed after this token was issued — invalidate session
+          // Return an empty object to signal NextAuth to clear the session
+          return {} as typeof token;
         }
       }
 
@@ -145,10 +126,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (session.user) {
         if (authProvider === "github") {
           session.user.id = user.id;
-          session.user.role = user.role;
+          session.user.role = (user.role ?? "viewer") as "admin" | "editor" | "viewer";
         } else {
+          // If token.id is undefined, the session was invalidated (password change).
+          // Return a session with empty id so downstream auth checks treat user as unauthenticated.
+          if (!token.id) {
+            session.user.id = "";
+            session.user.role = "viewer";
+            return session;
+          }
           session.user.id = token.id as string;
-          session.user.role = token.role as "admin" | "editor" | "viewer";
+          session.user.role = (token.role ?? "viewer") as "admin" | "editor" | "viewer";
         }
       }
       return session;

@@ -23,6 +23,9 @@ export function registerRateLimitMiddleware(app: AppHono): void {
       return;
     }
 
+    // On Cloudflare Workers, cf-connecting-ip is always set by the edge
+    // and cannot be spoofed. X-Forwarded-For / X-Real-IP are client-settable
+    // and must not be trusted for rate limiting.
     const ip = c.req.header("cf-connecting-ip") || "unknown";
     const key = `ratelimit:${ip}`;
     const now = Math.floor(Date.now() / 1000);

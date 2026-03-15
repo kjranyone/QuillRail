@@ -253,6 +253,10 @@ export class DrizzlePostRepository implements PostRepository {
 
     if (tagIds.length === 0) return [];
 
+    // Fetch extra candidates to compensate for draft/archived posts
+    // that will be filtered out by the published status check below.
+    const candidateLimit = limit * 3;
+
     const relatedPostIdsQuery = db
       .select({
         postId: postsToTags.postId,
@@ -267,7 +271,7 @@ export class DrizzlePostRepository implements PostRepository {
       )
       .groupBy(postsToTags.postId)
       .orderBy(sql`matchCount DESC`, sql`postId DESC`)
-      .limit(limit);
+      .limit(candidateLimit);
 
     const relatedResults = await relatedPostIdsQuery;
     const postIds = relatedResults.map((r) => r.postId);
@@ -277,9 +281,10 @@ export class DrizzlePostRepository implements PostRepository {
     const results = await db.query.posts.findMany({
       where: and(inArray(posts.id, postIds), eq(posts.status, "published")),
       orderBy: [desc(posts.createdAt)],
+      limit,
     });
 
-    const tagsMap = await this.getTagsForPosts(postIds);
+    const tagsMap = await this.getTagsForPosts(results.map((p) => p.id));
 
     return results.map((p) => ({
       ...p,
