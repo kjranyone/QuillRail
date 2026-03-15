@@ -33,7 +33,14 @@ export const registerAuthorRoutes: RouteRegister = (app, useCases) => {
         displayName: z.string().max(100).nullable().optional(),
         bio: z.string().max(500).nullable().optional(),
         websiteUrl: z.string().url().nullable().optional(),
-        socialLinks: z.record(z.string(), z.string()).nullable().optional(),
+        socialLinks: z
+          .object({
+            twitter: z.string().optional(),
+            github: z.string().optional(),
+            instagram: z.string().optional(),
+          })
+          .nullable()
+          .optional(),
       }),
     ),
     async (c) => {

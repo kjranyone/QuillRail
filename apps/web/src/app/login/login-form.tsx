@@ -122,12 +122,12 @@ export default function LoginForm() {
           >
             パスワードを忘れた場合
           </Link>
-          <a
+          <Link
             href="/"
             className="block text-sm text-gray-600 hover:text-gray-900"
           >
             ← サイトに戻る
-          </a>
+          </Link>
         </div>
       </div>
     </div>

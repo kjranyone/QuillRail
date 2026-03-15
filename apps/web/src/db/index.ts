@@ -5,6 +5,9 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 
 type DbInstance = ReturnType<typeof drizzle<typeof schema>>;
 
+let cachedDb: DbInstance | null = null;
+let cachedDbBinding: D1Database | null = null;
+
 function getDb(): DbInstance {
   const { env } = getCloudflareContext();
 
@@ -16,14 +19,17 @@ function getDb(): DbInstance {
     );
   }
 
-  return drizzle(env.DB, { schema });
+  if (cachedDb && cachedDbBinding === env.DB) {
+    return cachedDb;
+  }
+
+  cachedDb = drizzle(env.DB, { schema });
+  cachedDbBinding = env.DB;
+  return cachedDb;
 }
 
 export { getDb };
 
-// Use BaseSQLiteDatabase.prototype so that drizzle-orm's is() type detection
-// (used by DrizzleAdapter) can identify this proxy as a SQLite database
-// via prototype chain traversal, even before the real D1 instance is available.
 const proxyTarget = Object.create(BaseSQLiteDatabase.prototype) as DbInstance;
 
 export const db: DbInstance = new Proxy(proxyTarget, {

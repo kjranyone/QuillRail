@@ -13,22 +13,27 @@ export const registerPostRoutes: RouteRegister = (app, useCases) => {
         limit: z
           .string()
           .optional()
-          .transform((v) => (v ? parseInt(v) : 10)),
+          .transform((v) => {
+            const n = v ? parseInt(v) : 10;
+            return Math.max(1, Math.min(n, 100));
+          }),
         offset: z
           .string()
           .optional()
-          .transform((v) => (v ? parseInt(v) : 0)),
-        status: z.enum(["draft", "published", "archived"]).optional(),
+          .transform((v) => {
+            const n = v ? parseInt(v) : 0;
+            return Math.max(0, n);
+          }),
         q: z.string().optional(),
         tag: z.string().optional(),
       }),
     ),
     async (c) => {
-      const { limit, offset, status, q, tag } = c.req.valid("query");
+      const { limit, offset, q, tag } = c.req.valid("query");
       const allPosts = await useCases.post.getAllPosts({
         limit,
         offset,
-        status,
+        status: "published",
         searchQuery: q,
         tagSlug: tag,
       });
@@ -37,6 +42,21 @@ export const registerPostRoutes: RouteRegister = (app, useCases) => {
   );
 
   app.get("/posts/:id", async (c) => {
+    const id = c.req.param("id");
+    const post = await useCases.post.getPostById(id);
+
+    if (!post) {
+      throw new HTTPException(404, { message: "Post not found" });
+    }
+
+    if (post.status !== "published") {
+      throw new HTTPException(404, { message: "Post not found" });
+    }
+
+    return c.json(post);
+  });
+
+  app.get("/posts/:id/edit", authMiddleware, async (c) => {
     const id = c.req.param("id");
     const post = await useCases.post.getPostById(id);
 
@@ -89,6 +109,20 @@ export const registerPostRoutes: RouteRegister = (app, useCases) => {
     async (c) => {
       const id = c.req.param("id");
       const body = c.req.valid("json");
+      const session = c.get("session");
+
+      const existing = await useCases.post.getPostById(id);
+      if (!existing) {
+        throw new HTTPException(404, { message: "Post not found" });
+      }
+
+      const isOwner = existing.authorId === session.user.id;
+      const isAdmin = session.user.role === "admin";
+      if (!isOwner && !isAdmin) {
+        throw new HTTPException(403, {
+          message: "Forbidden: Can only edit your own posts",
+        });
+      }
 
       const updatedPost = await useCases.post.updatePost(id, {
         ...body,
@@ -105,6 +139,20 @@ export const registerPostRoutes: RouteRegister = (app, useCases) => {
 
   app.delete("/posts/:id", authMiddleware, async (c) => {
     const id = c.req.param("id");
+    const session = c.get("session");
+
+    const existing = await useCases.post.getPostById(id);
+    if (!existing) {
+      throw new HTTPException(404, { message: "Post not found" });
+    }
+
+    const isOwner = existing.authorId === session.user.id;
+    const isAdmin = session.user.role === "admin";
+    if (!isOwner && !isAdmin) {
+      throw new HTTPException(403, {
+        message: "Forbidden: Can only delete your own posts",
+      });
+    }
 
     try {
       await useCases.post.deletePost(id);

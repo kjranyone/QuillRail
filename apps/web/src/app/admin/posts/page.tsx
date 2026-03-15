@@ -12,18 +12,19 @@ interface PageProps {
 
 export default async function AdminPostsPage({ searchParams }: PageProps) {
   const params = await searchParams;
-  const page = parseInt(params.page || "1");
-  const limit = parseInt(params.limit || "10");
+  const page = Math.max(1, parseInt(params.page || "1") || 1);
+  const limit = Math.max(
+    1,
+    Math.min(parseInt(params.limit || "10") || 10, 100),
+  );
   const offset = (page - 1) * limit;
 
-  // Fetch posts with pagination
   const allPosts = await db.query.posts.findMany({
     orderBy: [desc(posts.createdAt)],
     limit: limit,
     offset: offset,
   });
 
-  // Get total count for pagination UI
   const [totalCountResult] = await db.select({ value: count() }).from(posts);
   const totalPosts = totalCountResult.value;
   const totalPages = Math.ceil(totalPosts / limit);
@@ -67,13 +68,19 @@ export default async function AdminPostsPage({ searchParams }: PageProps) {
           <tbody className="bg-white divide-y divide-gray-200">
             {allPosts.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-6 py-12 text-center text-gray-500">
+                <td
+                  colSpan={5}
+                  className="px-6 py-12 text-center text-gray-500"
+                >
                   記事がありません。
                 </td>
               </tr>
             ) : (
               allPosts.map((post) => (
-                <tr key={post.id} className="hover:bg-gray-50 transition-colors">
+                <tr
+                  key={post.id}
+                  className="hover:bg-gray-50 transition-colors"
+                >
                   <td className="px-6 py-4">
                     <div className="text-sm font-medium text-gray-900 line-clamp-1">
                       {post.title}
@@ -118,7 +125,6 @@ export default async function AdminPostsPage({ searchParams }: PageProps) {
           </tbody>
         </table>
 
-        {/* Pagination Controls */}
         {totalPages > 1 && (
           <div className="px-6 py-4 bg-gray-50 border-t flex items-center justify-between">
             <div className="text-sm text-gray-500">

@@ -6,10 +6,15 @@ import { useState } from "react";
 export function DeleteButton({ postId }: { postId: string }) {
   const router = useRouter();
   const [isDeleting, setIsDeleting] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   const handleDelete = async () => {
-    if (!confirm("この記事を削除してもよろしいですか？")) return;
+    if (!confirming) {
+      setConfirming(true);
+      return;
+    }
 
+    setConfirming(false);
     setIsDeleting(true);
     try {
       const res = await fetch(`/api/posts/${postId}`, {
@@ -29,13 +34,37 @@ export function DeleteButton({ postId }: { postId: string }) {
     }
   };
 
+  const handleCancel = () => {
+    setConfirming(false);
+  };
+
+  if (confirming) {
+    return (
+      <span className="inline-flex items-center gap-1">
+        <button
+          onClick={handleDelete}
+          disabled={isDeleting}
+          className="text-red-600 font-medium hover:text-red-800 transition-colors disabled:opacity-50 text-xs"
+        >
+          {isDeleting ? "削除中..." : "本当に削除"}
+        </button>
+        <button
+          onClick={handleCancel}
+          disabled={isDeleting}
+          className="text-gray-400 hover:text-gray-600 transition-colors disabled:opacity-50 text-xs"
+        >
+          キャンセル
+        </button>
+      </span>
+    );
+  }
+
   return (
     <button
       onClick={handleDelete}
-      disabled={isDeleting}
       className="text-red-600 hover:text-red-800 transition-colors disabled:opacity-50"
     >
-      {isDeleting ? "削除中..." : "削除"}
+      削除
     </button>
   );
 }

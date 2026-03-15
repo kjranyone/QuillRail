@@ -3,8 +3,17 @@ import { users } from "@/db/schema";
 import { count } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { hashPassword } from "@/lib/hash";
+import { z } from "zod";
 
 export async function POST(request: NextRequest) {
+  const requiredSecret = process.env.SETUP_SECRET;
+  if (!requiredSecret) {
+    return NextResponse.json(
+      { error: "Setup is disabled: SETUP_SECRET is not configured" },
+      { status: 503 },
+    );
+  }
+
   try {
     const [result] = await db.select({ count: count() }).from(users);
 
@@ -15,34 +24,27 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = (await request.json()) as {
-      name: string;
-      email: string;
-      password: string;
-      siteName?: string;
-      setupSecret?: string;
-    };
+    const body = z
+      .object({
+        name: z.string().min(1),
+        email: z.string().email(),
+        password: z.string().min(12, "Password must be at least 12 characters"),
+        siteName: z.string().optional(),
+        setupSecret: z.string(),
+      })
+      .parse(await request.json());
     const { name, email, password, setupSecret } = body;
 
-    const requiredSecret = process.env.SETUP_SECRET;
-    if (requiredSecret && setupSecret !== requiredSecret) {
+    const encodedSecret = new TextEncoder().encode(requiredSecret);
+    const encodedInput = new TextEncoder().encode(setupSecret);
+
+    if (
+      encodedSecret.length !== encodedInput.length ||
+      !crypto.subtle.timingSafeEqual(encodedSecret, encodedInput)
+    ) {
       return NextResponse.json(
         { error: "Invalid setup secret" },
         { status: 403 },
-      );
-    }
-
-    if (!name || !email || !password) {
-      return NextResponse.json(
-        { error: "Missing required fields" },
-        { status: 400 },
-      );
-    }
-
-    if (password.length < 8) {
-      return NextResponse.json(
-        { error: "Password must be at least 8 characters" },
-        { status: 400 },
       );
     }
 
@@ -56,7 +58,7 @@ export async function POST(request: NextRequest) {
         await tx.insert(users).values({
           name,
           email,
-          password: await hashPassword(password, process.env.AUTH_SECRET),
+          password: await hashPassword(password),
           role: "admin",
         });
       });
@@ -70,22 +72,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
     console.error("Setup error:", error);
-    return NextResponse.json(
-      {
-        error: "Setup failed",
-        details: error instanceof Error ? error.message : "Unknown error",
-      },
-      { status: 500 },
-    );
-  }
-}
-
-export async function GET() {
-  try {
-    const [result] = await db.select({ count: count() }).from(users);
-    return NextResponse.json({ needsSetup: result.count === 0 });
-  } catch (error) {
-    console.error("Setup check error:", error);
-    return NextResponse.json({ needsSetup: true });
+    return NextResponse.json({ error: "Setup failed" }, { status: 500 });
   }
 }

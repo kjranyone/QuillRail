@@ -12,11 +12,47 @@ export interface WordPressMediaItem {
   mimeType: string;
 }
 
+function isPrivateUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    const hostname = parsed.hostname;
+
+    if (
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname === "0.0.0.0" ||
+      hostname === "::1" ||
+      hostname === "169.254.169.254" ||
+      hostname.startsWith("fe80:") ||
+      hostname.startsWith("fc") ||
+      hostname.startsWith("fd") ||
+      hostname === "metadata.google.internal" ||
+      hostname === "metadata.goog"
+    ) {
+      return true;
+    }
+
+    // Parse IPv4 for numeric range checks
+    const parts = hostname.split(".").map(Number);
+    if (parts.length === 4 && parts.every((p) => !isNaN(p))) {
+      const [a, b] = parts;
+      if (a === 10) return true; // 10.0.0.0/8
+      if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+      if (a === 192 && b === 168) return true; // 192.168.0.0/16
+      if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 (CGNAT)
+    }
+
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 export class ImportWordPressMediaUseCase {
   constructor(
     private r2Bucket: R2Bucket,
     private publicUrl?: string,
-  ) {}
+  ) { }
 
   async parseMediaFromWxr(fileContent: string): Promise<WordPressMediaItem[]> {
     const { XMLParser } = await import("fast-xml-parser");
@@ -63,6 +99,23 @@ export class ImportWordPressMediaUseCase {
     mediaItem: WordPressMediaItem,
   ): Promise<MediaImportResult | null> {
     try {
+      if (mediaItem.url.startsWith("data:") || isPrivateUrl(mediaItem.url)) {
+        console.error(`Skipping potentially dangerous URL: ${mediaItem.url}`);
+        return null;
+      }
+
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(mediaItem.url);
+      } catch {
+        return null;
+      }
+
+      if (parsedUrl.protocol !== "https:") {
+        console.error(`Skipping non-HTTPS URL: ${mediaItem.url}`);
+        return null;
+      }
+
       const response = await fetch(mediaItem.url);
       if (!response.ok) {
         console.error(`Failed to download: ${mediaItem.url}`);
@@ -112,13 +165,12 @@ export class ImportWordPressMediaUseCase {
       "image/png": "png",
       "image/gif": "gif",
       "image/webp": "webp",
-      "image/svg+xml": "svg",
     };
     if (mimeExtensions[mimeType]) {
       return mimeExtensions[mimeType];
     }
     const urlExt = url.split(".").pop()?.split("?")[0];
-    if (urlExt && urlExt.length <= 4) {
+    if (urlExt && urlExt.length >= 2 && urlExt.length <= 4) {
       return urlExt;
     }
     return "jpg";
@@ -130,11 +182,15 @@ export class ImportWordPressMediaUseCase {
   ): string {
     let updatedContent = content;
     for (const [originalUrl, newUrl] of urlMappings) {
-      const escapedUrl = originalUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      updatedContent = updatedContent.replace(
-        new RegExp(escapedUrl, "g"),
-        newUrl,
-      );
+      try {
+        const escaped = originalUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        updatedContent = updatedContent.replace(
+          new RegExp(escaped, "g"),
+          newUrl,
+        );
+      } catch (e) {
+        console.error(`Failed to replace URL: ${originalUrl}`, e);
+      }
     }
     return updatedContent;
   }

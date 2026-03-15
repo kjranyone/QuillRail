@@ -1,30 +1,19 @@
 import { Plugin } from "../lib/plugins";
 import { adminOnlyMiddleware } from "@/lib/auth-middleware";
-import { DrizzlePostRepository } from "@/infrastructure/repositories/drizzle-post-repository";
-import { DrizzleUserRepository } from "@/infrastructure/repositories/drizzle-user-repository";
 import { ImportWordPressPostsUseCase } from "@/usecases/post/import-wordpress-posts";
 import { ImportWordPressMediaUseCase } from "@/usecases/media/import-wordpress-media";
-import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { getR2Bucket } from "@/server/utils";
 
-function getR2Bucket(): R2Bucket | null {
-  try {
-    const { env } = getCloudflareContext();
-    return env.R2;
-  } catch {
-    return null;
-  }
-}
+const MAX_IMPORT_FILE_SIZE = 50 * 1024 * 1024;
 
 export const wordpressImportPlugin: Plugin = {
   name: "wordpress-import-plugin",
-  setup: ({ app }) => {
-    if (!app) return;
+  setup: ({ app, repositories }) => {
+    if (!app || !repositories) return;
 
-    const postRepository = new DrizzlePostRepository();
-    const userRepository = new DrizzleUserRepository();
     const importPostsUseCase = new ImportWordPressPostsUseCase(
-      postRepository,
-      userRepository,
+      repositories.post,
+      repositories.user,
     );
 
     app.use("/import/*", adminOnlyMiddleware);
@@ -37,6 +26,10 @@ export const wordpressImportPlugin: Plugin = {
 
       if (!file) {
         return c.json({ error: "No file uploaded" }, 400);
+      }
+
+      if (file.size > MAX_IMPORT_FILE_SIZE) {
+        return c.json({ error: "File too large. Maximum size is 50MB" }, 400);
       }
 
       if (!targetAuthorId) {
@@ -75,7 +68,6 @@ export const wordpressImportPlugin: Plugin = {
           message: `Imported ${importedPosts.length} posts${mediaResults.length > 0 ? ` and ${mediaResults.length} media files` : ""}`,
           postCount: importedPosts.length,
           mediaCount: mediaResults.length,
-          media: mediaResults,
         });
       } catch (e: unknown) {
         return c.json(

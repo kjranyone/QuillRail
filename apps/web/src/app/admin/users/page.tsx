@@ -15,6 +15,9 @@ export default function UsersPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [roleError, setRoleError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchUsers();
@@ -41,6 +44,7 @@ export default function UsersPage() {
   }
 
   async function handleRoleChange(userId: string, newRole: string) {
+    setRoleError(null);
     try {
       const res = await fetch(`/api/users/${userId}/role`, {
         method: "PUT",
@@ -50,23 +54,27 @@ export default function UsersPage() {
 
       if (!res.ok) {
         const errData = (await res.json()) as { error?: string };
-        alert(errData.error || "ロールの変更に失敗しました");
+        setRoleError(errData.error || "ロールの変更に失敗しました");
         return;
       }
 
       const updated = (await res.json()) as User;
       setUsers(users.map((u) => (u.id === userId ? updated : u)));
-      alert("ロールを変更しました");
     } catch (err) {
       console.error(err);
-      alert("ロールの変更に失敗しました");
+      setRoleError("ロールの変更に失敗しました");
     }
   }
 
-  async function handleDelete(userId: string, userName: string) {
-    if (!confirm(`${userName || "このユーザー"}を削除してもよろしいですか？`)) {
+  async function handleDelete(userId: string) {
+    if (deleteTarget !== userId) {
+      setDeleteTarget(userId);
+      setDeleteError(null);
       return;
     }
+
+    setDeleteTarget(null);
+    setDeleteError(null);
 
     try {
       const res = await fetch(`/api/users/${userId}`, {
@@ -75,15 +83,14 @@ export default function UsersPage() {
 
       if (!res.ok) {
         const errData = (await res.json()) as { error?: string };
-        alert(errData.error || "削除に失敗しました");
+        setDeleteError(errData.error || "削除に失敗しました");
         return;
       }
 
       setUsers(users.filter((u) => u.id !== userId));
-      alert("ユーザーを削除しました");
     } catch (err) {
       console.error(err);
-      alert("削除に失敗しました");
+      setDeleteError("削除に失敗しました");
     }
   }
 
@@ -111,6 +118,12 @@ export default function UsersPage() {
           ユーザーのロール変更・削除を行います
         </p>
       </div>
+
+      {(roleError || deleteError) && (
+        <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded text-sm">
+          {roleError || deleteError}
+        </div>
+      )}
 
       <div className="bg-white rounded-lg shadow overflow-hidden">
         <table className="min-w-full divide-y divide-gray-200">
@@ -164,12 +177,29 @@ export default function UsersPage() {
                   </select>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
-                  <button
-                    onClick={() => handleDelete(user.id, user.name || "")}
-                    className="text-red-600 hover:text-red-800 text-sm"
-                  >
-                    削除
-                  </button>
+                  {deleteTarget === user.id ? (
+                    <span className="inline-flex items-center gap-2">
+                      <button
+                        onClick={() => handleDelete(user.id)}
+                        className="text-red-600 font-medium text-sm hover:text-red-800"
+                      >
+                        本当に削除
+                      </button>
+                      <button
+                        onClick={() => setDeleteTarget(null)}
+                        className="text-gray-400 text-sm hover:text-gray-600"
+                      >
+                        キャンセル
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      onClick={() => handleDelete(user.id)}
+                      className="text-red-600 hover:text-red-800 text-sm"
+                    >
+                      削除
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}

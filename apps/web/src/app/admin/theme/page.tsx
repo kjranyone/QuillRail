@@ -40,7 +40,6 @@ export default function ThemeCustomizerPage() {
   const [activeSection, setActiveSection] = useState<Section>("colors");
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
-  // Fetch current settings
   useEffect(() => {
     fetch("/api/theme-settings")
       .then((res) => res.json())
@@ -55,7 +54,6 @@ export default function ThemeCustomizerPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  // Send CSS variables to iframe on every change
   const syncPreview = useCallback(() => {
     if (iframeRef.current?.contentWindow) {
       iframeRef.current.contentWindow.postMessage(
@@ -63,7 +61,7 @@ export default function ThemeCustomizerPage() {
           type: "theme-preview-update",
           cssVariables: settingsToCssVars(settings),
         },
-        "*",
+        window.location.origin,
       );
     }
   }, [settings]);
@@ -72,7 +70,6 @@ export default function ThemeCustomizerPage() {
     syncPreview();
   }, [syncPreview]);
 
-  // Also sync when iframe loads
   const handleIframeLoad = () => {
     syncPreview();
   };
@@ -143,7 +140,6 @@ export default function ThemeCustomizerPage() {
 
   return (
     <div className="flex flex-col h-screen bg-gray-50">
-      {/* Top bar */}
       <div className="flex items-center justify-between px-6 py-3 bg-zinc-900 text-white border-b border-zinc-700">
         <div className="flex items-center gap-4">
           <Link
@@ -189,11 +185,8 @@ export default function ThemeCustomizerPage() {
         </div>
       </div>
 
-      {/* Main area */}
       <div className="flex flex-1 overflow-hidden">
-        {/* Settings panel (left) */}
         <div className="w-80 bg-white border-r overflow-y-auto flex-shrink-0">
-          {/* Section tabs */}
           <div className="flex border-b">
             {(
               [
@@ -218,7 +211,6 @@ export default function ThemeCustomizerPage() {
           </div>
 
           <div className="p-5 space-y-5">
-            {/* Colors section */}
             {activeSection === "colors" && (
               <>
                 <h3 className="text-sm font-semibold text-gray-900">
@@ -252,7 +244,6 @@ export default function ThemeCustomizerPage() {
               </>
             )}
 
-            {/* Typography section */}
             {activeSection === "typography" && (
               <>
                 <h3 className="text-sm font-semibold text-gray-900">
@@ -314,7 +305,6 @@ export default function ThemeCustomizerPage() {
               </>
             )}
 
-            {/* Layout section */}
             {activeSection === "layout" && (
               <>
                 <h3 className="text-sm font-semibold text-gray-900">
@@ -364,7 +354,6 @@ export default function ThemeCustomizerPage() {
           </div>
         </div>
 
-        {/* Preview (right) */}
         <div className="flex-1 bg-gray-100 p-4 overflow-hidden">
           <div className="bg-white rounded-lg shadow-sm border h-full overflow-hidden">
             <iframe
@@ -380,8 +369,6 @@ export default function ThemeCustomizerPage() {
     </div>
   );
 }
-
-// Reusable input components
 
 function ColorInput({
   label,

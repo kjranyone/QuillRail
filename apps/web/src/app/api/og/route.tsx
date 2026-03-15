@@ -6,7 +6,8 @@ export const runtime = "edge";
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const title = searchParams.get("title") || "QuillRail";
+    const rawTitle = searchParams.get("title") || "QuillRail";
+    const title = rawTitle.substring(0, 60);
 
     return new ImageResponse(
       <div
@@ -79,9 +80,8 @@ export async function GET(req: NextRequest) {
         height: 630,
       },
     );
-  } catch (e: unknown) {
-    console.log(`${e instanceof Error ? e.message : "Unknown error"}`);
-    return new Response(`Failed to generate the image`, {
+  } catch {
+    return new Response("Failed to generate the image", {
       status: 500,
     });
   }

@@ -3,13 +3,7 @@ import { PostUseCases } from "@/usecases/post/post-usecases";
 import { AuthorUseCases } from "@/usecases/author/author-usecases";
 import { ThemeUseCases } from "@/usecases/theme/theme-usecases";
 import { PasswordResetUseCases } from "@/usecases/auth/password-reset-usecases";
-
-export interface SessionUser {
-  id: string;
-  name?: string | null;
-  email?: string | null;
-  role: "admin" | "editor" | "viewer";
-}
+import type { SessionUser } from "@/types/session";
 
 export interface Session {
   user: SessionUser;

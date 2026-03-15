@@ -1,7 +1,16 @@
 import { HTTPException } from "hono/http-exception";
 import { authMiddleware } from "@/lib/auth-middleware";
+
 import type { RouteRegister } from "../context";
 import { getR2Bucket } from "../utils";
+
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const ALLOWED_MIME_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/gif",
+  "image/webp",
+];
 
 export const registerMediaRoutes: RouteRegister = (app) => {
   app.post("/media/upload", authMiddleware, async (c) => {
@@ -17,7 +26,25 @@ export const registerMediaRoutes: RouteRegister = (app) => {
       throw new HTTPException(400, { message: "No file provided" });
     }
 
-    const key = `uploads/${Date.now()}-${file.name}`;
+    if (file.size > MAX_FILE_SIZE) {
+      throw new HTTPException(400, {
+        message: `File too large. Maximum size is ${MAX_FILE_SIZE / 1024 / 1024}MB`,
+      });
+    }
+
+    if (!ALLOWED_MIME_TYPES.includes(file.type)) {
+      throw new HTTPException(400, {
+        message: `Unsupported file type. Allowed: ${ALLOWED_MIME_TYPES.join(", ")}`,
+      });
+    }
+
+    const ext = file.name.split(".").pop();
+    if (!ext || ext.length < 2 || ext.length > 10) {
+      throw new HTTPException(400, { message: "Invalid file extension" });
+    }
+
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const key = `uploads/${Date.now()}-${safeName}`;
     await bucket.put(key, file.stream(), {
       httpMetadata: { contentType: file.type },
     });
@@ -37,6 +64,15 @@ export const registerMediaRoutes: RouteRegister = (app) => {
     }
 
     const key = c.req.path.replace("/api/media/raw/", "");
+
+    if (
+      !key.startsWith("uploads/") ||
+      key.includes("..") ||
+      key.includes("//")
+    ) {
+      throw new HTTPException(400, { message: "Invalid file key" });
+    }
+
     const object = await bucket.get(key);
 
     if (!object) {
@@ -46,6 +82,7 @@ export const registerMediaRoutes: RouteRegister = (app) => {
     const headers = new Headers();
     object.writeHttpMetadata(headers);
     headers.set("etag", object.httpEtag);
+    headers.set("Content-Disposition", "inline");
 
     return new Response(object.body, { headers });
   });

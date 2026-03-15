@@ -5,15 +5,21 @@ import { signOutAction } from "./actions";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { count } from "drizzle-orm";
+import { cache } from "react";
 
 export const dynamic = "force-dynamic";
+
+const getUserCount = cache(async () => {
+  const [result] = await db.select({ count: count() }).from(users);
+  return result.count;
+});
 
 export default async function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const [userCount] = await db.select({ count: count() }).from(users);
+  const userCount = await getUserCount();
 
   if (userCount.count === 0) {
     redirect("/setup");
@@ -27,16 +33,20 @@ export default async function AdminLayout({
 
   const user = session.user as {
     id: string;
-    name?: string;
-    email?: string;
+    name?: string | null;
+    email?: string | null;
     role: string;
   };
   const isAdmin = user.role === "admin";
+  const isEditor = user.role === "editor" || isAdmin;
   const canManageUsers = isAdmin;
+
+  if (!isEditor) {
+    redirect("/");
+  }
 
   return (
     <div className="min-h-screen flex bg-gray-50 font-sans">
-      {/* Sidebar */}
       <aside className="w-64 bg-zinc-900 text-white flex flex-col">
         <div className="px-6 py-5 border-b border-zinc-700">
           <Link
@@ -84,7 +94,6 @@ export default async function AdminLayout({
         </div>
       </aside>
 
-      {/* Main content */}
       <main className="flex-1 overflow-auto">{children}</main>
     </div>
   );

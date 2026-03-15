@@ -19,13 +19,28 @@ interface EditorProps {
   onChange: (content: string) => void;
 }
 
+function isValidUrl(str: string): boolean {
+  try {
+    const url = new URL(str);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 export function TipTapEditor({ content, onChange }: EditorProps) {
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [showUrlInput, setShowUrlInput] = useState(false);
+  const [urlInput, setUrlInput] = useState("");
+  const [urlError, setUrlError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const urlInputRef = useRef<HTMLInputElement>(null);
 
   const uploadImage = useCallback(
     async (file: File): Promise<string | null> => {
       setUploading(true);
+      setUploadError(null);
       try {
         const formData = new FormData();
         formData.append("file", file);
@@ -43,8 +58,12 @@ export function TipTapEditor({ content, onChange }: EditorProps) {
         const data = (await response.json()) as { url: string };
         return data.url;
       } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : "画像のアップロードに失敗しました";
+        setUploadError(message);
         console.error("Upload error:", err);
-        alert("画像のアップロードに失敗しました");
         return null;
       } finally {
         setUploading(false);
@@ -87,10 +106,15 @@ export function TipTapEditor({ content, onChange }: EditorProps) {
           "prose prose-sm sm:prose-base max-w-none focus:outline-none min-h-[400px] px-6 py-4 bg-white",
       },
       handleDrop: (view, event, slice, moved) => {
-        if (!moved && event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0]) {
+        if (
+          !moved &&
+          event.dataTransfer &&
+          event.dataTransfer.files &&
+          event.dataTransfer.files[0]
+        ) {
           const file = event.dataTransfer.files[0];
           if (/image\/(png|jpe?g|gif|webp)/.test(file.type)) {
-            uploadImage(file).then(url => {
+            uploadImage(file).then((url) => {
               if (url && editor) {
                 editor.chain().focus().setImage({ src: url }).run();
               }
@@ -117,13 +141,46 @@ export function TipTapEditor({ content, onChange }: EditorProps) {
     [editor, uploadImage],
   );
 
-  const addImage = useCallback(() => {
-    if (!editor) return;
-    const url = window.prompt("画像のURLを入力してください");
-    if (url) {
-      editor.chain().focus().setImage({ src: url }).run();
+  const openUrlInput = useCallback(() => {
+    setShowUrlInput(true);
+    setUrlInput("");
+    setUrlError(null);
+    setTimeout(() => urlInputRef.current?.focus(), 0);
+  }, []);
+
+  const handleUrlSubmit = useCallback(() => {
+    if (!urlInput.trim()) {
+      setUrlError("URLを入力してください");
+      return;
     }
-  }, [editor]);
+
+    const trimmed = urlInput.trim();
+    if (!isValidUrl(trimmed)) {
+      setUrlError("有効なURLを入力してください (https://...)");
+      return;
+    }
+
+    if (editor) {
+      editor.chain().focus().setImage({ src: trimmed }).run();
+    }
+    setShowUrlInput(false);
+    setUrlInput("");
+    setUrlError(null);
+  }, [urlInput, editor]);
+
+  const handleUrlKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleUrlSubmit();
+      } else if (e.key === "Escape") {
+        setShowUrlInput(false);
+        setUrlInput("");
+        setUrlError(null);
+      }
+    },
+    [handleUrlSubmit],
+  );
 
   const addTable = useCallback(() => {
     if (!editor) return;
@@ -144,7 +201,6 @@ export function TipTapEditor({ content, onChange }: EditorProps) {
 
   return (
     <div className="border border-gray-300 rounded-lg overflow-hidden shadow-sm bg-white">
-      {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-1 p-2 border-b border-gray-200 bg-zinc-50/50 sticky top-0 z-10">
         <div className="flex gap-1 mr-2">
           <ToolbarButton
@@ -169,26 +225,32 @@ export function TipTapEditor({ content, onChange }: EditorProps) {
             <span className="line-through">S</span>
           </ToolbarButton>
         </div>
-        
+
         <ToolbarDivider />
-        
+
         <div className="flex gap-1 mx-2">
           <ToolbarButton
-            onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
+            onClick={() =>
+              editor.chain().focus().toggleHeading({ level: 1 }).run()
+            }
             isActive={editor.isActive("heading", { level: 1 })}
             title="見出し1"
           >
             H1
           </ToolbarButton>
           <ToolbarButton
-            onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
+            onClick={() =>
+              editor.chain().focus().toggleHeading({ level: 2 }).run()
+            }
             isActive={editor.isActive("heading", { level: 2 })}
             title="見出し2"
           >
             H2
           </ToolbarButton>
           <ToolbarButton
-            onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
+            onClick={() =>
+              editor.chain().focus().toggleHeading({ level: 3 }).run()
+            }
             isActive={editor.isActive("heading", { level: 3 })}
             title="見出し3"
           >
@@ -233,7 +295,7 @@ export function TipTapEditor({ content, onChange }: EditorProps) {
             {"</>"}
           </ToolbarButton>
           <ToolbarButton
-            onClick={addImage}
+            onClick={openUrlInput}
             isActive={false}
             title="画像URLを挿入"
           >
@@ -278,7 +340,63 @@ export function TipTapEditor({ content, onChange }: EditorProps) {
           </ToolbarButton>
         </div>
       </div>
-      {/* Editor Content */}
+
+      {uploadError && (
+        <div className="flex items-center justify-between px-3 py-2 border-b border-red-200 bg-red-50">
+          <span className="text-xs text-red-600">{uploadError}</span>
+          <button
+            type="button"
+            onClick={() => setUploadError(null)}
+            className="text-xs text-red-400 hover:text-red-600"
+          >
+            閉じる
+          </button>
+        </div>
+      )}
+
+      {showUrlInput && (
+        <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-200 bg-amber-50">
+          <span className="text-xs text-zinc-500 whitespace-nowrap">
+            画像URL:
+          </span>
+          <input
+            ref={urlInputRef}
+            type="url"
+            value={urlInput}
+            onChange={(e) => {
+              setUrlInput(e.target.value);
+              setUrlError(null);
+            }}
+            onKeyDown={handleUrlKeyDown}
+            placeholder="https://example.com/image.png"
+            className="flex-1 px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-zinc-500"
+          />
+          {urlError && (
+            <span className="text-xs text-red-500 whitespace-nowrap">
+              {urlError}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={handleUrlSubmit}
+            className="px-2 py-1 text-xs bg-zinc-900 text-white rounded hover:bg-zinc-800"
+          >
+            挿入
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowUrlInput(false);
+              setUrlInput("");
+              setUrlError(null);
+            }}
+            className="px-2 py-1 text-xs text-zinc-500 hover:text-zinc-700"
+          >
+            取消
+          </button>
+        </div>
+      )}
+
       <div className="bg-white">
         <EditorContent editor={editor} />
       </div>

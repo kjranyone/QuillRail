@@ -27,7 +27,10 @@ export class HookSystem {
       this.actions.set(hookName, []);
     }
     this.actions.get(hookName)!.push({ callback, priority });
-    this.actions.get(hookName)!.sort((a, b) => a.priority - b.priority);
+    this.actions.set(
+      hookName,
+      this.actions.get(hookName)!.toSorted((a, b) => a.priority - b.priority),
+    );
   }
 
   async doAction(hookName: string, ...args: unknown[]) {
@@ -51,7 +54,10 @@ export class HookSystem {
     this.filters
       .get(hookName)!
       .push({ callback: callback as HookCallback, priority });
-    this.filters.get(hookName)!.sort((a, b) => a.priority - b.priority);
+    this.filters.set(
+      hookName,
+      this.filters.get(hookName)!.toSorted((a, b) => a.priority - b.priority),
+    );
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

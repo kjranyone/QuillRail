@@ -27,7 +27,12 @@ export const registerAuthRoutes: RouteRegister = (app, useCases) => {
       "json",
       z.object({
         email: z.string().email(),
-        token: z.string().min(1),
+        token: z
+          .string()
+          .min(1)
+          .regex(
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+          ),
         password: z.string().min(8),
       }),
     ),

@@ -3,6 +3,48 @@ import { wordpressImportPlugin } from "./wordpress-import";
 import { Hono } from "hono";
 import { readFileSync } from "fs";
 import { join } from "path";
+import type { PostRepository } from "@/domain/repositories/post-repository";
+import type { UserRepository } from "@/domain/repositories/user-repository";
+
+const mockPostRepository: PostRepository = {
+  findAll: vi.fn().mockResolvedValue([]),
+  findById: vi.fn().mockResolvedValue(null),
+  findBySlug: vi.fn().mockResolvedValue(null),
+  create: vi.fn().mockImplementation(async (params) => ({
+    id: "post-1",
+    ...params,
+    status: params.status || "draft",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    tags: [],
+  })),
+  update: vi.fn().mockResolvedValue(null),
+  delete: vi.fn().mockResolvedValue(null),
+  findRelated: vi.fn().mockResolvedValue([]),
+  count: vi.fn().mockResolvedValue(0),
+};
+
+const mockUserRepository: UserRepository = {
+  findById: vi.fn().mockImplementation(async (id) => {
+    if (id === "user-1") {
+      return {
+        id: "user-1",
+        name: "Admin",
+        email: "admin@example.com",
+        image: null,
+        role: "admin",
+        displayName: null,
+        bio: null,
+        websiteUrl: null,
+        socialLinks: null,
+      };
+    }
+    return null;
+  }),
+  findByEmail: vi.fn().mockResolvedValue(null),
+  updateAuthorProfile: vi.fn().mockResolvedValue(null),
+  updatePassword: vi.fn().mockResolvedValue(undefined),
+};
 
 vi.mock("@/db", () => ({
   db: {
@@ -55,7 +97,13 @@ describe("wordpressImportPlugin", () => {
 
   beforeEach(() => {
     app = new Hono();
-    wordpressImportPlugin.setup({ app });
+    wordpressImportPlugin.setup({
+      app,
+      repositories: {
+        post: mockPostRepository,
+        user: mockUserRepository,
+      },
+    });
     vi.clearAllMocks();
   });
 
@@ -122,8 +170,7 @@ describe("wordpressImportPlugin", () => {
   });
 
   it("should return 400 if specified author does not exist", async () => {
-    const { db } = await import("@/db");
-    (db.query.users.findFirst as any).mockResolvedValueOnce(null);
+    mockUserRepository.findById.mockResolvedValueOnce(null);
 
     const xmlPath = join(__dirname, "wordpress-import.test.xml");
     const xmlContent = readFileSync(xmlPath, "utf8");

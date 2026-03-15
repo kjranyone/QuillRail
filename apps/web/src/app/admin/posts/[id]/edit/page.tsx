@@ -33,7 +33,7 @@ export default function EditPostPage() {
   useEffect(() => {
     async function fetchPost() {
       try {
-        const res = await fetch(`/api/posts/${postId}`);
+        const res = await fetch(`/api/posts/${postId}/edit`);
         if (!res.ok) {
           throw new Error("記事の取得に失敗しました");
         }
@@ -43,7 +43,7 @@ export default function EditPostPage() {
         setContent(post.content);
         setStatus(post.status);
         if (post.tags) {
-          setTags(post.tags.map(t => t.name).join(", "));
+          setTags(post.tags.map((t) => t.name).join(", "));
         }
       } catch (err) {
         setError(
@@ -62,7 +62,10 @@ export default function EditPostPage() {
     setIsSubmitting(true);
     setError(null);
 
-    const tagNames = tags.split(',').map(t => t.trim()).filter(t => t !== "");
+    const tagNames = tags
+      .split(",")
+      .map((t) => t.trim())
+      .filter((t) => t !== "");
 
     try {
       const res = await fetch(`/api/posts/${postId}`, {
@@ -118,7 +121,10 @@ export default function EditPostPage() {
       <form onSubmit={handleSubmit} className="space-y-8">
         <div className="space-y-4">
           <div>
-            <label htmlFor="title" className="block text-sm font-bold text-zinc-700 mb-1">
+            <label
+              htmlFor="title"
+              className="block text-sm font-bold text-zinc-700 mb-1"
+            >
               タイトル
             </label>
             <input
@@ -133,7 +139,10 @@ export default function EditPostPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="slug" className="block text-sm font-bold text-zinc-700 mb-1">
+              <label
+                htmlFor="slug"
+                className="block text-sm font-bold text-zinc-700 mb-1"
+              >
                 スラッグ
               </label>
               <input
@@ -146,7 +155,10 @@ export default function EditPostPage() {
               />
             </div>
             <div>
-              <label htmlFor="tags" className="block text-sm font-bold text-zinc-700 mb-1">
+              <label
+                htmlFor="tags"
+                className="block text-sm font-bold text-zinc-700 mb-1"
+              >
                 タグ
               </label>
               <input
@@ -162,7 +174,10 @@ export default function EditPostPage() {
         </div>
 
         <div>
-          <label htmlFor="content" className="block text-sm font-bold text-zinc-700 mb-2">
+          <label
+            htmlFor="content"
+            className="block text-sm font-bold text-zinc-700 mb-2"
+          >
             本文
           </label>
           <TipTapEditor content={content} onChange={setContent} />

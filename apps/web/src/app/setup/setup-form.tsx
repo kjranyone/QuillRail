@@ -23,7 +23,7 @@ export default function SetupForm() {
 
   useEffect(() => {
     setPasswordStrength({
-      length: password.length >= 8,
+      length: password.length >= 12,
       hasNumber: /\d/.test(password),
       hasSpecial: /[!@#$%^&*(),.?":{}|<>]/.test(password),
     });
@@ -40,8 +40,8 @@ export default function SetupForm() {
       return;
     }
 
-    if (password.length < 8) {
-      setError("パスワードは最低8文字必要です");
+    if (password.length < 12) {
+      setError("パスワードは最低12文字必要です");
       return;
     }
 
@@ -54,15 +54,21 @@ export default function SetupForm() {
         body: JSON.stringify({ name, email, password, siteName, setupSecret }),
       });
 
-      const data = (await res.json()) as { error?: string; success?: boolean; details?: string };
+      const data = (await res.json()) as {
+        error?: string;
+        success?: boolean;
+        details?: string;
+      };
 
       if (!res.ok) {
-        throw new Error(data.details || data.error || "セットアップに失敗しました");
+        throw new Error(data.error || "セットアップに失敗しました");
       }
 
       router.push("/login");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "セットアップに失敗しました");
+      setError(
+        err instanceof Error ? err.message : "セットアップに失敗しました",
+      );
       setLoading(false);
     }
   };
@@ -77,10 +83,15 @@ export default function SetupForm() {
       )}
 
       <div className="bg-gray-50 p-4 rounded-lg border border-gray-200">
-        <label htmlFor="siteName" className="block text-sm font-bold text-gray-700 mb-1">
+        <label
+          htmlFor="siteName"
+          className="block text-sm font-bold text-gray-700 mb-1"
+        >
           サイト名
         </label>
-        <p className="text-xs text-gray-500 mb-2">ブログのタイトルになります（後で変更可能）</p>
+        <p className="text-xs text-gray-500 mb-2">
+          ブログのタイトルになります（後で変更可能）
+        </p>
         <input
           id="siteName"
           type="text"
@@ -98,10 +109,15 @@ export default function SetupForm() {
 
         <div className="space-y-5">
           <div>
-            <label htmlFor="setupSecret" className="block text-sm font-bold text-gray-700 mb-1">
+            <label
+              htmlFor="setupSecret"
+              className="block text-sm font-bold text-gray-700 mb-1"
+            >
               セットアップ・パスコード
             </label>
-            <p className="text-xs text-gray-500 mb-2">サーバーの環境変数 SETUP_SECRET に設定した合言葉を入力してください</p>
+            <p className="text-xs text-gray-500 mb-2">
+              サーバーの環境変数 SETUP_SECRET に設定した合言葉を入力してください
+            </p>
             <input
               id="setupSecret"
               type="password"
@@ -116,7 +132,10 @@ export default function SetupForm() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="name" className="block text-sm font-bold text-gray-700 mb-1">
+              <label
+                htmlFor="name"
+                className="block text-sm font-bold text-gray-700 mb-1"
+              >
                 ユーザー名（表示名）
               </label>
               <input
@@ -131,7 +150,10 @@ export default function SetupForm() {
               />
             </div>
             <div>
-              <label htmlFor="email" className="block text-sm font-bold text-gray-700 mb-1">
+              <label
+                htmlFor="email"
+                className="block text-sm font-bold text-gray-700 mb-1"
+              >
                 メールアドレス
               </label>
               <input
@@ -148,10 +170,15 @@ export default function SetupForm() {
           </div>
 
           <div>
-            <label htmlFor="password" className="block text-sm font-bold text-gray-700 mb-1">
+            <label
+              htmlFor="password"
+              className="block text-sm font-bold text-gray-700 mb-1"
+            >
               ログインパスワード
             </label>
-            <p className="text-xs text-gray-500 mb-2">管理者としてログインするためのパスワードです</p>
+            <p className="text-xs text-gray-500 mb-2">
+              管理者としてログインするためのパスワードです
+            </p>
             <input
               id="password"
               type="password"
@@ -163,31 +190,61 @@ export default function SetupForm() {
               placeholder="••••••••"
               autoComplete="new-password"
             />
-            
+
             {/* パスワード強度ヒント */}
             <div className="mt-2 space-y-1">
               <div className="flex gap-1 h-1">
                 {[1, 2, 3].map((i) => (
-                  <div 
-                    key={i} 
-                    className={`flex-1 rounded-full transition-colors ${
-                      i <= strengthCount 
-                        ? (strengthCount === 1 ? 'bg-red-400' : strengthCount === 2 ? 'bg-yellow-400' : 'bg-green-500') 
-                        : 'bg-gray-200'
-                    }`}
+                  <div
+                    key={i}
+                    className={`flex-1 rounded-full transition-colors ${i <= strengthCount
+                        ? strengthCount === 1
+                          ? "bg-red-400"
+                          : strengthCount === 2
+                            ? "bg-yellow-400"
+                            : "bg-green-500"
+                        : "bg-gray-200"
+                      }`}
                   />
                 ))}
               </div>
               <ul className="text-[10px] grid grid-cols-3 gap-1 mt-1">
-                <li className={passwordStrength.length ? "text-green-600 font-bold" : "text-gray-400"}>✓ 8文字以上</li>
-                <li className={passwordStrength.hasNumber ? "text-green-600 font-bold" : "text-gray-400"}>✓ 数字含む</li>
-                <li className={passwordStrength.hasSpecial ? "text-green-600 font-bold" : "text-gray-400"}>✓ 記号含む</li>
+                <li
+                  className={
+                    passwordStrength.length
+                      ? "text-green-600 font-bold"
+                      : "text-gray-400"
+                  }
+                >
+                  ✓ 8文字以上
+                </li>
+                <li
+                  className={
+                    passwordStrength.hasNumber
+                      ? "text-green-600 font-bold"
+                      : "text-gray-400"
+                  }
+                >
+                  ✓ 数字含む
+                </li>
+                <li
+                  className={
+                    passwordStrength.hasSpecial
+                      ? "text-green-600 font-bold"
+                      : "text-gray-400"
+                  }
+                >
+                  ✓ 記号含む
+                </li>
               </ul>
             </div>
           </div>
 
           <div>
-            <label htmlFor="confirmPassword" className="block text-sm font-bold text-gray-700 mb-1">
+            <label
+              htmlFor="confirmPassword"
+              className="block text-sm font-bold text-gray-700 mb-1"
+            >
               パスワード確認
             </label>
             <input
@@ -197,14 +254,17 @@ export default function SetupForm() {
               onChange={(e) => setConfirmPassword(e.target.value)}
               required
               disabled={loading}
-              className={`w-full px-3 py-2 border rounded-md bg-white text-black ${
-                confirmPassword && password !== confirmPassword ? 'border-red-500 ring-1 ring-red-500' : 'border-gray-300'
-              }`}
+              className={`w-full px-3 py-2 border rounded-md bg-white text-black ${confirmPassword && password !== confirmPassword
+                  ? "border-red-500 ring-1 ring-red-500"
+                  : "border-gray-300"
+                }`}
               placeholder="••••••••"
               autoComplete="new-password"
             />
             {confirmPassword && password !== confirmPassword && (
-              <p className="text-[10px] text-red-500 mt-1">パスワードが一致しません</p>
+              <p className="text-[10px] text-red-500 mt-1">
+                パスワードが一致しません
+              </p>
             )}
           </div>
         </div>

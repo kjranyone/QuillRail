@@ -11,9 +11,9 @@ export async function isSetupNeeded(): Promise<boolean> {
     const [result] = await db.select({ count: count() }).from(users);
     return result.count === 0;
   } catch (error) {
-    // DB へのアクセス自体に失敗した場合は false を返す
-    // (Middleware などの限定的な環境でバインディングがない場合など)
+    // DB へのアクセス自体に失敗した場合は true を返す
+    // セットアップ画面へ誘導し、DB接続問題をユーザーに認識させる
     console.error("Setup check (isSetupNeeded) failed or DB not accessible:", error);
-    return false;
+    return true;
   }
 }
