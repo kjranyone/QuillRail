@@ -18,7 +18,9 @@ export class ThemeUseCases {
       const key = row.key as ThemeSettingKey;
       if (key in defaultThemeSettings) {
         try {
-          (settings as any)[key] = JSON.parse(row.value);
+          (settings as unknown as Record<string, unknown>)[key] = JSON.parse(
+            row.value,
+          );
         } catch {
           // invalid JSON — keep default
         }

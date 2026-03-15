@@ -77,8 +77,11 @@ export const wordpressImportPlugin: Plugin = {
           mediaCount: mediaResults.length,
           media: mediaResults,
         });
-      } catch (e: any) {
-        return c.json({ error: e.message }, 400);
+      } catch (e: unknown) {
+        return c.json(
+          { error: e instanceof Error ? e.message : "Unknown error" },
+          400,
+        );
       }
     });
 
@@ -109,8 +112,11 @@ export const wordpressImportPlugin: Plugin = {
           count: results.length,
           media: results,
         });
-      } catch (e: any) {
-        return c.json({ error: e.message }, 400);
+      } catch (e: unknown) {
+        return c.json(
+          { error: e instanceof Error ? e.message : "Unknown error" },
+          400,
+        );
       }
     });
   },

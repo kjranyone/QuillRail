@@ -33,7 +33,7 @@ export default function LoginForm() {
         router.push("/admin/posts");
         router.refresh();
       }
-    } catch (err) {
+    } catch {
       setError("ログインに失敗しました");
     } finally {
       setLoading(false);

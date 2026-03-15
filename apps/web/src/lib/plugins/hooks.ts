@@ -1,4 +1,4 @@
-type HookCallback = (...args: any[]) => any;
+type HookCallback = (...args: unknown[]) => unknown;
 
 interface HookItem {
   callback: HookCallback;
@@ -18,7 +18,11 @@ export class HookSystem {
     this.registeredPlugins.add(name);
   }
 
-  addAction(hookName: string, callback: (...args: any[]) => void | Promise<void>, priority = 10) {
+  addAction(
+    hookName: string,
+    callback: (...args: unknown[]) => void | Promise<void>,
+    priority = 10,
+  ) {
     if (!this.actions.has(hookName)) {
       this.actions.set(hookName, []);
     }
@@ -26,7 +30,7 @@ export class HookSystem {
     this.actions.get(hookName)!.sort((a, b) => a.priority - b.priority);
   }
 
-  async doAction(hookName: string, ...args: any[]) {
+  async doAction(hookName: string, ...args: unknown[]) {
     const hooks = this.actions.get(hookName);
     if (hooks) {
       for (const hook of hooks) {
@@ -35,21 +39,35 @@ export class HookSystem {
     }
   }
 
-  addFilter<T = any>(hookName: string, callback: (value: T, ...args: any[]) => T | Promise<T>, priority = 10) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  addFilter<T>(
+    hookName: string,
+    callback: (value: T, ...args: any[]) => T | Promise<T>,
+    priority = 10,
+  ) {
     if (!this.filters.has(hookName)) {
       this.filters.set(hookName, []);
     }
-    this.filters.get(hookName)!.push({ callback, priority });
+    this.filters
+      .get(hookName)!
+      .push({ callback: callback as HookCallback, priority });
     this.filters.get(hookName)!.sort((a, b) => a.priority - b.priority);
   }
 
-  async applyFilters<T = any>(hookName: string, value: T, ...args: any[]): Promise<T> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  async applyFilters<T>(
+    hookName: string,
+    value: T,
+    ...args: any[]
+  ): Promise<T> {
     const hooks = this.filters.get(hookName);
     if (!hooks) return value;
 
     let filteredValue = value;
     for (const hook of hooks) {
-      filteredValue = await hook.callback(filteredValue, ...args);
+      filteredValue = await (
+        hook.callback as (value: T, ...args: unknown[]) => T | Promise<T>
+      )(filteredValue, ...args);
     }
     return filteredValue;
   }

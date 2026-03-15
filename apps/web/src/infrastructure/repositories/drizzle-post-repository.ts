@@ -1,9 +1,9 @@
-import { PostRepository } from '@/domain/repositories/post-repository';
-import { Post, CreatePostParams, UpdatePostParams } from '@/domain/models/post';
-import { db } from '@/db';
-import { posts, tags, postsToTags } from '@/db/schema';
-import { desc, eq, and, like, or, sql } from 'drizzle-orm';
-import { Tag } from '@/domain/models/tag';
+import { PostRepository } from "@/domain/repositories/post-repository";
+import { Post, CreatePostParams, UpdatePostParams } from "@/domain/models/post";
+import { db } from "@/db";
+import { posts, tags, postsToTags } from "@/db/schema";
+import { desc, eq, and, like, or, sql, inArray } from "drizzle-orm";
+import { Tag } from "@/domain/models/tag";
 
 export class DrizzlePostRepository implements PostRepository {
   private async syncTags(postId: string, tagNames: string[]) {
@@ -13,22 +13,28 @@ export class DrizzlePostRepository implements PostRepository {
     if (!tagNames.length) return;
 
     for (const name of tagNames) {
-      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-      
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
       // 2. タグが存在しなければ作成
-      await db.insert(tags).values({
-        name,
-        slug,
-      }).onConflictDoNothing();
+      await db
+        .insert(tags)
+        .values({
+          name,
+          slug,
+        })
+        .onConflictDoNothing();
 
       const [tag] = await db.select().from(tags).where(eq(tags.name, name));
-      
+
       // 3. 紐付け
       if (tag) {
-        await db.insert(postsToTags).values({
-          postId,
-          tagId: tag.id,
-        }).onConflictDoNothing();
+        await db
+          .insert(postsToTags)
+          .values({
+            postId,
+            tagId: tag.id,
+          })
+          .onConflictDoNothing();
       }
     }
   }
@@ -44,14 +50,14 @@ export class DrizzlePostRepository implements PostRepository {
       .from(tags)
       .innerJoin(postsToTags, eq(tags.id, postsToTags.tagId))
       .where(eq(postsToTags.postId, postId));
-    
+
     return results as Tag[];
   }
 
   async findAll(options?: {
     limit?: number;
     offset?: number;
-    status?: 'draft' | 'published' | 'archived';
+    status?: "draft" | "published" | "archived";
     tagSlug?: string;
     searchQuery?: string;
   }): Promise<Post[]> {
@@ -63,8 +69,8 @@ export class DrizzlePostRepository implements PostRepository {
       conditions.push(
         or(
           like(posts.title, `%${searchQuery}%`),
-          like(posts.content, `%${searchQuery}%`)
-        )
+          like(posts.content, `%${searchQuery}%`),
+        ),
       );
     }
 
@@ -75,7 +81,7 @@ export class DrizzlePostRepository implements PostRepository {
         .from(postsToTags)
         .innerJoin(tags, eq(postsToTags.tagId, tags.id))
         .where(eq(tags.slug, tagSlug));
-      
+
       conditions.push(sql`${posts.id} IN ${subquery}`);
     }
 
@@ -87,33 +93,32 @@ export class DrizzlePostRepository implements PostRepository {
     });
 
     const results = await finalQuery;
-    
-    // 各記事にタグを付与
+
     const postsWithTags = await Promise.all(
       results.map(async (p) => ({
-        ...(p as any),
+        ...p,
         tags: await this.getTagsForPost(p.id),
-      }))
+      })),
     );
 
     return postsWithTags as Post[];
   }
 
   async count(options?: {
-    status?: 'draft' | 'published' | 'archived';
+    status?: "draft" | "published" | "archived";
     tagSlug?: string;
     searchQuery?: string;
   }): Promise<number> {
     const { status, tagSlug, searchQuery } = options || {};
-    
+
     const conditions = [];
     if (status) conditions.push(eq(posts.status, status));
     if (searchQuery) {
       conditions.push(
         or(
           like(posts.title, `%${searchQuery}%`),
-          like(posts.content, `%${searchQuery}%`)
-        )
+          like(posts.content, `%${searchQuery}%`),
+        ),
       );
     }
 
@@ -130,7 +135,7 @@ export class DrizzlePostRepository implements PostRepository {
       .select({ value: sql<number>`count(*)` })
       .from(posts)
       .where(conditions.length > 0 ? and(...conditions) : undefined);
-    
+
     return result?.value || 0;
   }
 
@@ -140,7 +145,7 @@ export class DrizzlePostRepository implements PostRepository {
     });
     if (!result) return null;
     return {
-      ...(result as any),
+      ...result,
       tags: await this.getTagsForPost(result.id),
     } as Post;
   }
@@ -151,17 +156,21 @@ export class DrizzlePostRepository implements PostRepository {
     });
     if (!result) return null;
     return {
-      ...(result as any),
+      ...result,
       tags: await this.getTagsForPost(result.id),
     } as Post;
   }
 
   async create(params: CreatePostParams): Promise<Post> {
     const { tagNames, ...postParams } = params;
-    const [result] = await db.insert(posts).values({
-      ...postParams,
-      slug: postParams.slug || `post-${Date.now()}`,
-    } as any).returning();
+    type PostInsert = typeof posts.$inferInsert;
+    const [result] = await db
+      .insert(posts)
+      .values({
+        ...postParams,
+        slug: postParams.slug || `post-${Date.now()}`,
+      } as PostInsert)
+      .returning();
 
     if (tagNames) {
       await this.syncTags(result.id, tagNames);
@@ -172,8 +181,9 @@ export class DrizzlePostRepository implements PostRepository {
 
   async update(id: string, params: UpdatePostParams): Promise<Post | null> {
     const { tagNames, ...postParams } = params;
-    
-    const [result] = await db.update(posts)
+
+    const [result] = await db
+      .update(posts)
       .set(postParams)
       .where(eq(posts.id, id))
       .returning();
@@ -191,9 +201,8 @@ export class DrizzlePostRepository implements PostRepository {
     const existing = await this.findById(id);
     if (!existing) return null;
 
-    await db.delete(posts)
-      .where(eq(posts.id, id));
-    
+    await db.delete(posts).where(eq(posts.id, id));
+
     return existing;
   }
 
@@ -203,45 +212,45 @@ export class DrizzlePostRepository implements PostRepository {
       .select({ tagId: postsToTags.tagId })
       .from(postsToTags)
       .where(eq(postsToTags.postId, postId));
-    
+
     const tagIdsResults = await tagIdsQuery;
-    const tagIds = tagIdsResults.map(r => r.tagId);
+    const tagIds = tagIdsResults.map((r) => r.tagId);
 
     if (tagIds.length === 0) return [];
 
     // 2. 同じタグを持つ他の記事を検索 (マッチ数が多い順)
     const relatedPostIdsQuery = db
-      .select({ 
+      .select({
         postId: postsToTags.postId,
-        matchCount: sql<number>`count(*)`
+        matchCount: sql<number>`count(*)`,
       })
       .from(postsToTags)
       .where(
         and(
-          sql`${postsToTags.tagId} IN ${tagIds}`,
-          sql`${postsToTags.postId} != ${postId}`
-        )
+          inArray(postsToTags.tagId, tagIds),
+          sql`${postsToTags.postId} != ${postId}`,
+        ),
       )
       .groupBy(postsToTags.postId)
       .orderBy(sql`matchCount DESC`, sql`postId DESC`)
       .limit(limit);
-    
+
     const relatedResults = await relatedPostIdsQuery;
-    const postIds = relatedResults.map(r => r.postId);
+    const postIds = relatedResults.map((r) => r.postId);
 
     if (postIds.length === 0) return [];
 
     // 3. 記事の詳細を取得
     const results = await db.query.posts.findMany({
-      where: sql`${posts.id} IN ${postIds}`,
+      where: inArray(posts.id, postIds),
       orderBy: [desc(posts.createdAt)],
     });
 
     const postsWithTags = await Promise.all(
       results.map(async (p) => ({
-        ...(p as any),
+        ...p,
         tags: await this.getTagsForPost(p.id),
-      }))
+      })),
     );
 
     return postsWithTags as Post[];

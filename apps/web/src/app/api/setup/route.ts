@@ -2,6 +2,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { count } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
+import { hashPassword } from "@/lib/hash";
 
 export async function POST(request: NextRequest) {
   try {
@@ -22,17 +23,7 @@ export async function POST(request: NextRequest) {
       setupSecret?: string;
     };
     const { name, email, password, setupSecret } = body;
-    
-    // Simple hash for Edge environment (In production, use a more robust library if available)
-    const hashPassword = async (pwd: string) => {
-      const encoder = new TextEncoder();
-      const data = encoder.encode(pwd + (process.env.AUTH_SECRET || 'fallback-salt'));
-      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-    };
 
-    // Check SETUP_SECRET if defined in environment
     const requiredSecret = process.env.SETUP_SECRET;
     if (requiredSecret && setupSecret !== requiredSecret) {
       return NextResponse.json(
@@ -65,21 +56,27 @@ export async function POST(request: NextRequest) {
         await tx.insert(users).values({
           name,
           email,
-          password: await hashPassword(password),
+          password: await hashPassword(password, process.env.AUTH_SECRET),
           role: "admin",
         });
       });
-    } catch (e: any) {
-      if (e.message === "Setup already completed") {
+    } catch (e: unknown) {
+      if (e instanceof Error && e.message === "Setup already completed") {
         return NextResponse.json({ error: e.message }, { status: 400 });
       }
       throw e;
     }
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Setup error:", error);
-    return NextResponse.json({ error: "Setup failed", details: error.message }, { status: 500 });
+    return NextResponse.json(
+      {
+        error: "Setup failed",
+        details: error instanceof Error ? error.message : "Unknown error",
+      },
+      { status: 500 },
+    );
   }
 }
 

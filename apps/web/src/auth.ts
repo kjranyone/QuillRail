@@ -4,15 +4,23 @@ import Credentials from "next-auth/providers/credentials";
 import GitHub from "next-auth/providers/github";
 import { db } from "@/db";
 import { users } from "@/db/schema";
-import { count, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { hooks } from "@/lib/plugins";
-
 import { verifyPassword } from "@/lib/hash";
+import type { Provider } from "next-auth/providers";
+
+interface SessionUser {
+  id: string;
+  name?: string | null;
+  email?: string | null;
+  image?: string | null;
+  role: "admin" | "editor" | "viewer";
+}
 
 const authProvider = process.env.AUTH_PROVIDER || "admin-password";
 const authSecret = process.env.AUTH_SECRET || "fallback-salt";
 
-const providers: any[] = [];
+const providers: Provider[] = [];
 
 if (authProvider === "github" && process.env.GITHUB_CLIENT_ID) {
   providers.push(GitHub);
@@ -90,7 +98,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
-        token.role = (user as any).role;
+        token.role = (user as SessionUser).role;
       }
       return token;
     },
@@ -98,7 +106,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (session.user) {
         if (authProvider === "github") {
           session.user.id = user.id;
-          session.user.role = (user as any).role;
+          session.user.role = (user as SessionUser).role;
         } else {
           session.user.id = token.id as string;
           session.user.role = token.role as "admin" | "editor" | "viewer";

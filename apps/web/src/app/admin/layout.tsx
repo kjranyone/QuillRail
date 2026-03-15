@@ -25,9 +25,13 @@ export default async function AdminLayout({
     redirect("/login");
   }
 
-  const user = session.user as any;
+  const user = session.user as {
+    id: string;
+    name?: string;
+    email?: string;
+    role: string;
+  };
   const isAdmin = user.role === "admin";
-  const isEditor = user.role === "editor";
   const canManageUsers = isAdmin;
 
   return (
